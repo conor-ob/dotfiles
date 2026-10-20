@@ -1,18 +1,8 @@
-# This is Git's per-user configuration file.
 [user]
 	name = conor-ob
 	email = conor.w.ob@gmail.com
-# Please adapt and uncomment the following lines:
-#	name = Conor O'Brien
-#	email = conor.w.ob@gmail.com
 [core]
 	excludesfile = ~/github/conor-ob/dotfiles/git/.gitignore_global
-[difftool "sourcetree"]
-	cmd = opendiff \"$LOCAL\" \"$REMOTE\"
-	path = 
-[mergetool "sourcetree"]
-	cmd = /Applications/Sourcetree.app/Contents/Resources/opendiff-w.sh \"$LOCAL\" \"$REMOTE\" -ancestor \"$BASE\" -merge \"$MERGED\"
-	trustExitCode = true
 [init]
 	defaultBranch = main
 [push]

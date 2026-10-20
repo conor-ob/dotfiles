@@ -70,15 +70,16 @@ ZSH_THEME="dracula"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
+# zsh-syntax-highlighting must be the last plugin loaded
 plugins=(
  git
- zsh-syntax-highlighting
  zsh-autosuggestions
- zsh-completions
  you-should-use
+ zsh-syntax-highlighting
 )
 
-# command for zsh-completions
+# zsh-completions is added to fpath rather than loaded as a plugin, per its README
+fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 autoload -U compinit && compinit
 
 source $ZSH/oh-my-zsh.sh
