@@ -51,3 +51,5 @@
 theme="dracula"
 background="#0b2a35"
 font-family="Monaco"
+font-thicken=true
+font-size=16
