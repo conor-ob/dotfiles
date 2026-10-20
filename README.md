@@ -6,7 +6,7 @@ Shell, terminal, git and Claude Code config for macOS: zsh on Oh My Zsh and Ghos
 
 | Path | Role |
 |---|---|
-| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-syntax-highlighting`, `zsh-autosuggestions`, `zsh-completions` and `you-should-use` plugins |
+| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath` |
 | `ghostty/config` | Ghostty: `dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, and `excludesfile` pointing at `git/.gitignore_global` |
 | `git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json` |
