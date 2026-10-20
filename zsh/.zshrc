@@ -75,6 +75,7 @@ plugins=(
  zsh-syntax-highlighting
  zsh-autosuggestions
  zsh-completions
+ you-should-use
 )
 
 # command for zsh-completions
