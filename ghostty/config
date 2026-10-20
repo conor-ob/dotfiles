@@ -1,10 +1,9 @@
 # Ghostty config: https://ghostty.org/docs/config
 # Reload with Cmd+Shift+,
 
-# Ghostty's bundled Dracula, with the background and selection text overridden
+# Ghostty's bundled Dracula, with the background overridden
 theme="Dracula"
 background="#0b2a35"
-selection-foreground="#f8f8f2"
 
 font-family="Monaco"
 font-thicken=true
