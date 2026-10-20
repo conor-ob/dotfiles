@@ -1,0 +1,32 @@
+# dotfiles
+
+Shell and terminal config for macOS: zsh on Oh My Zsh, and Ghostty, both in Dracula.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-syntax-highlighting`, `zsh-autosuggestions`, `zsh-completions` and `you-should-use` plugins |
+| `ghostty/config` | Ghostty: `dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
+| `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
+
+## Setup
+
+Clone to `~/github/conor-ob/dotfiles`. The files aren't symlinked; a one-line stub in each tool's own config points at this repo, so edits here take effect without copying anything:
+
+```sh
+echo 'source $HOME/github/conor-ob/dotfiles/zsh/.zshrc' > ~/.zshrc
+echo 'config-file="~/github/conor-ob/dotfiles/ghostty/config"' > ~/Library/Application\ Support/com.mitchellh.ghostty/config
+```
+
+The `.zshrc` expects [Oh My Zsh](https://ohmyz.sh) at `~/.oh-my-zsh`, with these cloned into `$ZSH_CUSTOM`:
+
+- `themes/dracula`: [dracula/zsh](https://github.com/dracula/zsh)
+- `plugins/zsh-syntax-highlighting`: [zsh-users/zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting)
+- `plugins/zsh-autosuggestions`: [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
+- `plugins/zsh-completions`: [zsh-users/zsh-completions](https://github.com/zsh-users/zsh-completions)
+- `plugins/you-should-use`: [MichaelAquilina/zsh-you-should-use](https://github.com/MichaelAquilina/zsh-you-should-use)
+
+Ghostty's `dracula` theme is read from `~/.config/ghostty/themes/dracula`.
+
+Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.
