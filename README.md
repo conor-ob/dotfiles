@@ -1,15 +1,16 @@
 # dotfiles
 
-Shell, terminal, git and Claude Code config for macOS: zsh on Oh My Zsh and Ghostty, both in Dracula.
+Shell, terminal, git, Homebrew and Claude Code config for macOS: zsh on Oh My Zsh and Ghostty, both in Dracula.
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath` |
+| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, and a `brew` wrapper that keeps `homebrew/Brewfile` in sync |
 | `ghostty/config` | Ghostty: bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs, `rerere`, and `excludesfile` pointing at `git/.gitignore_global` |
 | `git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json`, `.claude/worktrees/` |
+| `homebrew/Brewfile` | Installed Homebrew formulae and casks, plus VS Code extensions and global npm packages, from `brew bundle dump` |
 | `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
 
@@ -31,5 +32,13 @@ The `.zshrc` expects [Oh My Zsh](https://ohmyz.sh) at `~/.oh-my-zsh`, with these
 - `plugins/zsh-autosuggestions`: [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 - `plugins/zsh-completions`: [zsh-users/zsh-completions](https://github.com/zsh-users/zsh-completions)
 - `plugins/you-should-use`: [MichaelAquilina/zsh-you-should-use](https://github.com/MichaelAquilina/zsh-you-should-use)
+
+Install everything in the Brewfile with:
+
+```sh
+brew bundle install --file=~/github/conor-ob/dotfiles/homebrew/Brewfile
+```
+
+After any `brew install`, `uninstall`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps the Brewfile, so the change shows up in `git status` for you to commit or discard. Extensions and npm packages installed outside `brew` aren't picked up until the next dump.
 
 Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.

@@ -15,3 +15,14 @@ plugins=(
 fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 
 source $ZSH/oh-my-zsh.sh
+
+# Re-dump the Brewfile whenever brew changes what's installed, so the change shows up in git.
+DOTFILES_BREWFILE=${${(%):-%x}:A:h:h}/homebrew/Brewfile
+brew() {
+  command brew "$@" || return
+  case $1 in
+    install|uninstall|remove|rm|reinstall|tap|untap)
+      command brew bundle dump --file="$DOTFILES_BREWFILE" --force >/dev/null
+      ;;
+  esac
+}
