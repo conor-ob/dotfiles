@@ -15,3 +15,9 @@ plugins=(
 fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 
 source $ZSH/oh-my-zsh.sh
+
+# nvm from Homebrew. Its completion script is bash-style and calls bashcompinit
+# under zsh, so it is loaded after Oh My Zsh has run compinit.
+export NVM_DIR="$HOME/.nvm"
+[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"
+[ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
