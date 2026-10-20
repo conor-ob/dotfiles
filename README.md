@@ -1,6 +1,6 @@
 # dotfiles
 
-Shell and terminal config for macOS: zsh on Oh My Zsh, and Ghostty, both in Dracula.
+Shell, terminal, git and Claude Code config for macOS: zsh on Oh My Zsh and Ghostty, both in Dracula.
 
 ## Layout
 
@@ -8,6 +8,9 @@ Shell and terminal config for macOS: zsh on Oh My Zsh, and Ghostty, both in Drac
 |---|---|
 | `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-syntax-highlighting`, `zsh-autosuggestions`, `zsh-completions` and `you-should-use` plugins |
 | `ghostty/config` | Ghostty: `dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
+| `git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, and `excludesfile` pointing at `git/.gitignore_global` |
+| `git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json` |
+| `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
 
 ## Setup
@@ -17,6 +20,8 @@ Clone to `~/github/conor-ob/dotfiles`. The files aren't symlinked; a one-line st
 ```sh
 echo 'source $HOME/github/conor-ob/dotfiles/zsh/.zshrc' > ~/.zshrc
 echo 'config-file="~/github/conor-ob/dotfiles/ghostty/config"' > ~/Library/Application\ Support/com.mitchellh.ghostty/config
+printf '[include]\n\tpath = ~/github/conor-ob/dotfiles/git/.gitconfig\n' > ~/.gitconfig
+echo '@~/github/conor-ob/dotfiles/claude/CLAUDE.md' > ~/.claude/CLAUDE.md
 ```
 
 The `.zshrc` expects [Oh My Zsh](https://ohmyz.sh) at `~/.oh-my-zsh`, with these cloned into `$ZSH_CUSTOM`:
