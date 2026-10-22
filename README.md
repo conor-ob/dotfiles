@@ -10,7 +10,7 @@ Shell, terminal, git, Homebrew and Claude Code config for macOS: zsh on Oh My Zs
 | `ghostty/config` | Ghostty: bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs, `rerere`, and `excludesfile` pointing at `git/.gitignore_global` |
 | `git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json`, `.claude/worktrees/` |
-| `homebrew/Brewfile` | Installed Homebrew formulae and casks, plus VS Code extensions and global npm packages, from `brew bundle dump` |
+| `homebrew/Brewfile` | Installed Homebrew formulae and casks, plus VS Code extensions, from `brew bundle dump` |
 | `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
 
@@ -41,6 +41,6 @@ Install everything in the Brewfile with:
 brew bundle install --file=~/github/conor-ob/dotfiles/homebrew/Brewfile
 ```
 
-After any `brew install`, `uninstall`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps the Brewfile, so the change shows up in `git status` for you to commit or discard. Extensions and npm packages installed outside `brew` aren't picked up until the next dump.
+After any `brew install`, `uninstall`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps the Brewfile, so the change shows up in `git status` for you to commit or discard. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version nvm has active.
 
 Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.

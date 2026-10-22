@@ -23,12 +23,13 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
 
 # Re-dump the Brewfile whenever brew changes what's installed, so the change shows up in git.
+# npm globals are left out: they belong to whichever Node nvm has active.
 DOTFILES_BREWFILE=${${(%):-%x}:A:h:h}/homebrew/Brewfile
 brew() {
   command brew "$@" || return
   case $1 in
     install|uninstall|remove|rm|reinstall|tap|untap)
-      command brew bundle dump --file="$DOTFILES_BREWFILE" --force >/dev/null
+      command brew bundle dump --file="$DOTFILES_BREWFILE" --force --no-npm >/dev/null
       ;;
   esac
 }
