@@ -6,7 +6,7 @@ Shell, terminal, git, Homebrew and Claude Code config for macOS: zsh on Oh My Zs
 
 | Path | Role |
 |---|---|
-| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, and a `brew` wrapper that keeps `homebrew/Brewfile` in sync |
+| `zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `nvm`, and a `brew` wrapper that keeps `homebrew/Brewfile` in sync |
 | `ghostty/config` | Ghostty: bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs, `rerere`, and `excludesfile` pointing at `git/.gitignore_global` |
 | `git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json`, `.claude/worktrees/` |
@@ -32,6 +32,8 @@ The `.zshrc` expects [Oh My Zsh](https://ohmyz.sh) at `~/.oh-my-zsh`, with these
 - `plugins/zsh-autosuggestions`: [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 - `plugins/zsh-completions`: [zsh-users/zsh-completions](https://github.com/zsh-users/zsh-completions)
 - `plugins/you-should-use`: [MichaelAquilina/zsh-you-should-use](https://github.com/MichaelAquilina/zsh-you-should-use)
+
+[nvm](https://github.com/nvm-sh/nvm) comes from Homebrew (`brew install nvm`) and keeps its Node versions in `~/.nvm`.
 
 Install everything in the Brewfile with:
 
