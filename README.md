@@ -30,7 +30,7 @@ ansible-playbook checks.yml                   # check the result
 
 ### Git config
 
-The role clones this repo into the user's home if it isn't there, then symlinks the git files into that clone (ADR-0003), so edits in the clone take effect straight away and show up in `git status`:
+The role clones this repo into the user's home if it isn't there (it doesn't update an existing clone yet, so pull it first), then symlinks the git files into that clone (ADR-0003), so edits in the clone take effect straight away and show up in `git status`:
 
 - `~/.gitconfig` → `files/git/.gitconfig`
 - `~/.config/git/ignore` → `files/git/.gitignore_global` (git's default global ignore file, so it works wherever the clone lives)
@@ -47,7 +47,7 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook connects as the admin user and runs the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `checks.yml` for both users.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `checks.yml` for both users.
 
 ### Everything else
 

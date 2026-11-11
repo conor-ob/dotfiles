@@ -1,4 +1,16 @@
 ---
+- name: Look for {{ dotfiles_link.src }} in the clone
+  ansible.builtin.stat:
+    path: "{{ dotfiles_clone_path }}/{{ dotfiles_link.src }}"
+  register: dotfiles_source
+
+# An older clone, from before the file moved there, would leave a dangling link.
+- name: Check the clone has {{ dotfiles_link.src }}
+  ansible.builtin.assert:
+    that: dotfiles_source.stat.exists
+    fail_msg: "{{ dotfiles_clone_path }} has no {{ dotfiles_link.src }}; bring the clone up to date with main and run the role again"
+  when: not ansible_check_mode
+
 - name: Look at what's at ~/{{ dotfiles_link.dest }}
   ansible.builtin.stat:
     path: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"

@@ -22,4 +22,5 @@ The role never overwrites local work. If a clone has uncommitted changes or isn'
 
 - `~/.claude/settings.json` is shared, so permissions, the model and enabled plugins are the same everywhere. The `autoMode.environment` block Claude Code generated is removed first: it describes one Mac repo and doesn't belong on other machines.
 - When a tool changes a config file on the server, for example Claude Code enabling a plugin, the server's clone has a change to commit. The `claude` user can open a PR for it. Until it's committed, the role's warning flags that clone on every run.
+- git's global ignore file is linked too, at `~/.config/git/ignore` (git's default location), instead of a `core.excludesfile` path in `.gitconfig`, so it works wherever the clone lives. It relies on `$XDG_CONFIG_HOME` staying unset.
 - To check during implementation: Claude Code must write `settings.json` through the symlink rather than replacing the link with a plain file. If it doesn't, this decision needs revisiting.

@@ -2,8 +2,7 @@
 galaxy_info:
   role_name: dotfiles
   author: conor-ob
-  description: Sets up one user's developer environment on the Mac or the server
-  license: MIT
+  description: Gives one user the user setup on the Mac or the server
   min_ansible_version: "2.15"
   platforms:
     - name: MacOSX
