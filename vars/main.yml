@@ -1,0 +1,10 @@
+---
+# Each config file the role links into the clone: where it goes under the user's home, where it lives
+# in the clone, and the one-line stub that pointed at this repo before the role (replaced, never backed up).
+dotfiles_links:
+  - dest: .gitconfig
+    src: files/git/.gitconfig
+    stub: "[include]\n\tpath = ~/github/conor-ob/dotfiles/git/.gitconfig\n"
+  # git's default global ignore file, so it works wherever the clone lives.
+  - dest: .config/git/ignore
+    src: files/git/.gitignore_global

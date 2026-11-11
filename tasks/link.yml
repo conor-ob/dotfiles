@@ -1,0 +1,33 @@
+---
+- name: Look at what's at ~/{{ dotfiles_link.dest }}
+  ansible.builtin.stat:
+    path: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+  register: dotfiles_existing
+
+# Anything else already there is kept, unless it's the old stub that pointed at this repo.
+- name: Back up the existing ~/{{ dotfiles_link.dest }}
+  ansible.builtin.command:
+    argv:
+      - mv
+      - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+      - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}.backup-{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
+    # Lets check mode report the move instead of skipping it.
+    removes: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+  when:
+    - dotfiles_existing.stat.exists
+    - dotfiles_existing.stat.lnk_target | default('') != dotfiles_clone_path + '/' + dotfiles_link.src
+    - dotfiles_existing.stat.checksum | default('') != dotfiles_link.stub | default('') | hash('sha1')
+
+- name: Create the folder for ~/{{ dotfiles_link.dest }}
+  ansible.builtin.file:
+    path: "{{ (dotfiles_home + '/' + dotfiles_link.dest) | dirname }}"
+    state: directory
+    mode: "0755"
+  when: "'/' in dotfiles_link.dest"
+
+- name: Link ~/{{ dotfiles_link.dest }} into the clone
+  ansible.builtin.file:
+    src: "{{ dotfiles_clone_path }}/{{ dotfiles_link.src }}"
+    dest: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+    state: link
+    force: true
