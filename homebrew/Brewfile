@@ -44,6 +44,8 @@ cask "sourcetree"
 cask "spotify"
 # Video game digital distribution service
 cask "steam"
+# Minimal GUI for AI code agents
+cask "t3-code"
 # Indoor cycling game
 cask "tpvirtual"
 # Open-source code editor
