@@ -14,7 +14,7 @@ Shell, terminal, git, Homebrew and Claude Code config for macOS: zsh on Oh My Zs
 | `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); so far it sets up git config only |
 | `dotfiles.yml` | Runs the role against localhost on the Mac |
-| `checks.yml` | Checks what a user would see after the role runs |
+| `tests/checks.yml` | Checks what a user would see after the role runs |
 | `tests/linux.sh` | CI: runs the role and the checks for an admin user and the `claude` user in a fresh Ubuntu 26.04 container |
 | `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
 
@@ -25,7 +25,7 @@ Clone to `~/github/conor-ob/dotfiles`, then run the role with Ansible (`brew ins
 ```sh
 ansible-playbook dotfiles.yml --check --diff  # see what would change
 ansible-playbook dotfiles.yml
-ansible-playbook checks.yml                   # check the result
+ansible-playbook tests/checks.yml             # check the result
 ```
 
 ### Git config
@@ -47,7 +47,7 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `checks.yml` for both users.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users.
 
 ### Everything else
 

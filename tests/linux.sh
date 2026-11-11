@@ -61,7 +61,7 @@ done
 
 for user in "${users[@]}"; do
   echo "::group::Checks for $user"
-  play checks.yml "$user"
+  play tests/checks.yml "$user"
   echo "::endgroup::"
 done
 
