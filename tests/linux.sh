@@ -24,7 +24,7 @@ chown claude: /home/claude/.gitconfig
 # The role clones from a copy of this checkout that both users can read, on a branch of its own,
 # so it sets up the code under test rather than main.
 mkdir /srv/dotfiles
-tar -C "$src" --exclude=.git -cf - . | tar -C /srv/dotfiles -xf -
+tar -C "$src" --exclude=.git -cf - . | tar -C /srv/dotfiles --no-same-owner -xf -
 git -C /srv/dotfiles init -q -b ci
 git -C /srv/dotfiles add -A
 git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m ci
