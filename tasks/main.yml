@@ -11,12 +11,8 @@
   become: "{{ dotfiles_user != ansible_facts['user_id'] }}"
   become_user: "{{ dotfiles_user }}"
   block:
-    - name: Clone the repo if it's missing
-      ansible.builtin.git:
-        repo: "{{ dotfiles_repo }}"
-        dest: "{{ dotfiles_clone_path }}"
-        version: "{{ dotfiles_branch }}"
-        update: false
+    - name: Clone the repo, or fast-forward a clone with no local work
+      ansible.builtin.include_tasks: clone.yml
 
     - name: Link each config file into the clone
       ansible.builtin.include_tasks: link.yml
