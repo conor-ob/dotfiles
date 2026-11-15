@@ -83,6 +83,12 @@ clone_head() { sudo -u "$1" git -C "/home/$1/$clone" rev-parse HEAD; }
 
 echo "::group::A clean clone on the branch is fast-forwarded"
 advance_remote "move on"
+before=$(clone_head admin)
+play dotfiles.yml admin --check --diff | tee /tmp/dry-run.log
+if [ "$(clone_head admin)" != "$before" ] || ! grep -Eq 'changed=[1-9]' /tmp/dry-run.log; then
+  echo "::error::A dry run didn't report the fast-forward, or made it"
+  exit 1
+fi
 play dotfiles.yml admin
 if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ]; then
   echo "::error::admin's clean clone wasn't fast-forwarded"
