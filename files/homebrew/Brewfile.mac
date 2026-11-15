@@ -1,25 +1,9 @@
 # Automate deployment, configuration, and upgrading
 brew "ansible"
-# Toolchain of the web
-brew "biome"
-# Get a file from an HTTP, HTTPS or FTP server
-brew "curl"
-# GitHub command-line tool
-brew "gh"
-# Distributed revision control system
-brew "git"
-# Open-source, cross-platform JavaScript runtime environment
-brew "node"
-# Manage multiple Node.js versions
-brew "nvm"
-# Fast, disk space efficient package manager
-brew "pnpm"
-# Develop and deploy code with zero configuration
-brew "railway"
-# Unified toolchain and entry point for web development
-brew "vite-plus"
 # Password manager that keeps all passwords secure behind one password
 cask "1password"
+# Command-line interface for 1Password
+cask "1password-cli"
 # Application uninstaller
 cask "appcleaner"
 # Anthropic's official Claude AI desktop app

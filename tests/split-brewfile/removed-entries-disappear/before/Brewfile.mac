@@ -1,0 +1,5 @@
+# Automate deployment, configuration, and upgrading
+brew "ansible"
+# Web browser
+cask "google-chrome"
+vscode "biomejs.biome"

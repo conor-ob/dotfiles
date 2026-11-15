@@ -1,0 +1,6 @@
+# Automate deployment, configuration, and upgrading
+brew "ansible"
+# GitHub command-line tool
+brew "gh"
+# Password manager that keeps all passwords secure behind one password
+cask "1password"

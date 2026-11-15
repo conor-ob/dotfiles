@@ -6,6 +6,14 @@ on:
     branches: [main]
 
 jobs:
+  split-brewfile:
+    name: Brewfile split
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sort each fixture dump into the two Brewfiles and compare them with what's expected
+        run: bash tests/split-brewfile.sh
+
   linux:
     name: Role on Ubuntu 26.04
     runs-on: ubuntu-latest

@@ -1,0 +1,2 @@
+# Automate deployment, configuration, and upgrading
+brew "ansible"

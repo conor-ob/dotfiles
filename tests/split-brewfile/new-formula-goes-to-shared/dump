@@ -1,0 +1,9 @@
+tap "oven-sh/bun"
+# Automate deployment, configuration, and upgrading
+brew "ansible"
+# Incredibly fast JavaScript runtime, bundler, transpiler and package manager - all in one.
+brew "oven-sh/bun/bun"
+# GitHub command-line tool
+brew "gh"
+# Lightweight and flexible command-line JSON processor
+brew "jq"
