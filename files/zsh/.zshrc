@@ -14,13 +14,14 @@ plugins=(
 # Oh My Zsh runs compinit itself, so it must not be called here as well.
 fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 
-source $ZSH/oh-my-zsh.sh
-
 # Homebrew's prefix differs between macOS and Linux, so it comes from Homebrew itself: from brew shellenv
 # in ~/.zprofile, or from brew on PATH. Without Homebrew it stays empty and nvm is skipped.
+# Run before Oh My Zsh, so Homebrew's completions are on fpath when it runs compinit.
 if [[ -z $HOMEBREW_PREFIX ]] && (( $+commands[brew] )); then
   eval "$(brew shellenv zsh)"
 fi
+
+source $ZSH/oh-my-zsh.sh
 
 # nvm from Homebrew. Its completion script is bash-style and calls bashcompinit
 # under zsh, so it is loaded after Oh My Zsh has run compinit.

@@ -1,6 +1,6 @@
 # dotfiles
 
-Shell, terminal, git, Homebrew and Claude Code config for macOS: zsh on Oh My Zsh and Ghostty, both in Dracula.
+Shell, terminal, git, Homebrew and Claude Code config for the Mac and the server: zsh on Oh My Zsh and Ghostty, both in Dracula.
 
 ## Layout
 
@@ -37,7 +37,7 @@ The role clones this repo into the user's home if it isn't there, or brings an e
 - `~/.config/git/ignore` → `files/git/.gitignore_global` (git's default global ignore file, so it works wherever the clone lives)
 - On the Mac only, `~/Library/Application Support/com.mitchellh.ghostty/config` → `files/ghostty/config`
 
-The old one-line stubs (`source ...` in `~/.zshrc`, `[include]` in `~/.gitconfig`, `config-file=...` in Ghostty's config) are replaced. Any other file already at either path is moved aside to `<path>.backup-<timestamp>` first, so check it for anything worth keeping.
+The old one-line stubs (`source ...` in `~/.zshrc`, `[include]` in `~/.gitconfig`, `config-file=...` in Ghostty's config) are replaced. Any other file already at one of these paths is moved aside to `<path>.backup-<timestamp>` first, so check it for anything worth keeping.
 
 ### zsh
 
