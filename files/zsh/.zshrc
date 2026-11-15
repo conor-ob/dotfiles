@@ -42,9 +42,9 @@ if [[ $OSTYPE == darwin* ]]; then
     command brew "$@" || return
     case $1 in
       install|uninstall|remove|rm|reinstall|tap|untap)
-        # Dumped first, so a failed dump never empties the Brewfiles.
+        # Dumped first, so a failed or empty dump never empties the Brewfiles.
         local dump
-        dump=$(command brew bundle dump --file=- --no-npm) &&
+        dump=$(command brew bundle dump --file=- --no-npm) && [[ -n $dump ]] &&
           print -r -- "$dump" | "$DOTFILES_HOMEBREW/split-brewfile" "$DOTFILES_HOMEBREW"
         ;;
     esac

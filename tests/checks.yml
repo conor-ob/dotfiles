@@ -137,8 +137,8 @@
 
         - name: Check brew isn't wrapped to re-dump the Brewfiles on Linux
           ansible.builtin.assert:
-            that: "dotfiles_brew_kind.stdout != 'brew: function'"
-            fail_msg: "brew is a function in zsh for {{ dotfiles_user }} on Linux, so it would write the Brewfiles"
+            that: "dotfiles_brew_kind.stdout in ['brew: command', 'brew: none']"
+            fail_msg: "brew in zsh for {{ dotfiles_user }} on Linux is '{{ dotfiles_brew_kind.stdout }}' ({{ dotfiles_brew_kind.stderr }}), not Homebrew's own command"
           when: ansible_facts['system'] == 'Linux'
 
         - name: Look at Ghostty's config
