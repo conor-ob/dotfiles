@@ -1,0 +1,79 @@
+---
+# Asserts what the user would see after the role runs, never which tasks ran.
+- name: Check the user setup
+  hosts: localhost
+  vars_files:
+    - ../defaults/main.yml
+  tasks:
+    - name: Find the user's home and clone
+      ansible.builtin.import_tasks: ../tasks/user.yml
+
+    - name: Check as the user
+      become: "{{ dotfiles_user != ansible_facts['user_id'] }}"
+      become_user: "{{ dotfiles_user }}"
+      block:
+        - name: Look at ~/.gitconfig
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.gitconfig"
+          register: dotfiles_gitconfig
+
+        - name: Check ~/.gitconfig is a symlink into the clone
+          ansible.builtin.assert:
+            that:
+              - dotfiles_gitconfig.stat.islnk | default(false)
+              - dotfiles_gitconfig.stat.lnk_target == dotfiles_clone_path + '/files/git/.gitconfig'
+            fail_msg: "~/.gitconfig of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/git/.gitconfig"
+
+        - name: Read git's user.name
+          ansible.builtin.command: git config user.name
+          args:
+            chdir: "{{ dotfiles_home }}"
+          register: dotfiles_user_name
+          changed_when: false
+          failed_when: false
+
+        - name: Check git's user.name is conor-ob
+          ansible.builtin.assert:
+            that: dotfiles_user_name.stdout == 'conor-ob'
+            fail_msg: "git config user.name for {{ dotfiles_user }} is '{{ dotfiles_user_name.stdout }}'"
+
+        - name: Make a scratch repo
+          ansible.builtin.tempfile:
+            state: directory
+          register: dotfiles_scratch
+          changed_when: false
+
+        - name: Initialise the scratch repo
+          ansible.builtin.command: git init -q {{ dotfiles_scratch.path }}
+          changed_when: false
+
+        - name: Ask git whether it ignores .DS_Store
+          ansible.builtin.command: git -C {{ dotfiles_scratch.path }} check-ignore --no-index --verbose .DS_Store
+          register: dotfiles_ignored
+          changed_when: false
+          failed_when: false
+
+        - name: Remove the scratch repo
+          ansible.builtin.file:
+            path: "{{ dotfiles_scratch.path }}"
+            state: absent
+          changed_when: false
+
+        - name: Check git ignores files listed in the clone's global ignore file
+          ansible.builtin.assert:
+            that:
+              - dotfiles_ignored.rc == 0
+              - dotfiles_ignored.stdout.startswith(dotfiles_home + '/.config/git/ignore:')
+            fail_msg: "git for {{ dotfiles_user }} doesn't ignore .DS_Store via ~/.config/git/ignore: {{ dotfiles_ignored.stdout }}{{ dotfiles_ignored.stderr }}"
+
+        - name: Look at ~/.config/git/ignore
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.config/git/ignore"
+          register: dotfiles_ignore_file
+
+        - name: Check ~/.config/git/ignore is a symlink into the clone
+          ansible.builtin.assert:
+            that:
+              - dotfiles_ignore_file.stat.islnk | default(false)
+              - dotfiles_ignore_file.stat.lnk_target == dotfiles_clone_path + '/files/git/.gitignore_global'
+            fail_msg: "~/.config/git/ignore of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/git/.gitignore_global"

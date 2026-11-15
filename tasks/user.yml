@@ -1,0 +1,12 @@
+---
+- name: Find the home of {{ dotfiles_user }}
+  ansible.builtin.shell: echo ~{{ dotfiles_user }}
+  register: dotfiles_home_lookup
+  changed_when: false
+  failed_when: dotfiles_home_lookup.stdout.startswith('~')
+  check_mode: false
+
+- name: Work out where the clone lives
+  ansible.builtin.set_fact:
+    dotfiles_home: "{{ dotfiles_home_lookup.stdout }}"
+    dotfiles_clone_path: "{{ dotfiles_clone_dir | regex_replace('^~(?=/|$)', dotfiles_home_lookup.stdout) }}"

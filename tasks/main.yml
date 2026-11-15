@@ -1,0 +1,26 @@
+---
+- name: Install what the role needs on Linux
+  ansible.builtin.import_tasks: linux.yml
+  when: ansible_facts['system'] == 'Linux'
+
+- name: Find the user's home and clone
+  ansible.builtin.import_tasks: user.yml
+
+# The user being set up may not be the user Ansible connected as, e.g. the claude user on the server.
+- name: Set up the user's config
+  become: "{{ dotfiles_user != ansible_facts['user_id'] }}"
+  become_user: "{{ dotfiles_user }}"
+  block:
+    - name: Clone the repo if it's missing
+      ansible.builtin.git:
+        repo: "{{ dotfiles_repo }}"
+        dest: "{{ dotfiles_clone_path }}"
+        version: "{{ dotfiles_branch }}"
+        update: false
+
+    - name: Link each config file into the clone
+      ansible.builtin.include_tasks: link.yml
+      loop: "{{ dotfiles_links }}"
+      loop_control:
+        loop_var: dotfiles_link
+        label: "{{ dotfiles_link.dest }}"

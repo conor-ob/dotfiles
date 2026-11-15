@@ -1,0 +1,5 @@
+---
+- name: Set up the user
+  hosts: localhost
+  roles:
+    - role: "{{ playbook_dir }}"

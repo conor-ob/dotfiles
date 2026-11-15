@@ -1,0 +1,8 @@
+---
+# acl lets Ansible hand its module files to an unprivileged user it switches to, such as the claude user.
+- name: Install git and acl
+  become: true
+  ansible.builtin.apt:
+    name: [git, acl]
+    update_cache: true
+    cache_valid_time: 3600

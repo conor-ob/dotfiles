@@ -1,0 +1,9 @@
+---
+# The user to set up.
+dotfiles_user: "{{ ansible_facts['user_id'] }}"
+# The user that owns Homebrew. The server sets this to its admin user (ADR-0005).
+dotfiles_homebrew_owner: "{{ dotfiles_user }}"
+# Where the user's clone of this repo lives. A leading ~ is the home of the user being set up.
+dotfiles_clone_dir: "~/github/conor-ob/dotfiles"
+dotfiles_repo: https://github.com/conor-ob/dotfiles.git
+dotfiles_branch: main
