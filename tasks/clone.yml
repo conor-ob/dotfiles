@@ -49,13 +49,12 @@
       check_mode: false
       when: dotfiles_clone_skip_reason is falsy
 
-    - name: Check the clone's commits are all on origin/{{ dotfiles_branch }}
-      ansible.builtin.command: git merge-base --is-ancestor HEAD origin/{{ dotfiles_branch }}
+    - name: Count the commits the clone and origin/{{ dotfiles_branch }} each have that the other doesn't
+      ansible.builtin.command: git rev-list --left-right --count HEAD...origin/{{ dotfiles_branch }}
       args:
         chdir: "{{ dotfiles_clone_path }}"
-      register: dotfiles_clone_ancestor
+      register: dotfiles_clone_divergence
       changed_when: false
-      failed_when: dotfiles_clone_ancestor.rc not in [0, 1]
       check_mode: false
       when:
         - dotfiles_clone_skip_reason is falsy
@@ -66,18 +65,21 @@
         dotfiles_clone_skip_reason: >-
           {%- if dotfiles_clone_fetch.rc != 0 -%}
           fetching origin/{{ dotfiles_branch }} failed: {{ dotfiles_clone_fetch.stderr | trim }}
-          {%- elif dotfiles_clone_ancestor.rc != 0 -%}
+          {%- elif dotfiles_clone_divergence.stdout.split()[0] != '0' -%}
           it has commits that aren't on origin/{{ dotfiles_branch }}
           {%- endif -%}
       when: dotfiles_clone_skip_reason is falsy
 
-    # Only reached when this is a fast-forward of a clean clone, so the module's hard reset loses nothing.
+    # Merges what was just fetched, so it needs no second trip to the remote.
     - name: Fast-forward {{ dotfiles_branch }}
-      ansible.builtin.git:
-        repo: "{{ dotfiles_repo }}"
-        dest: "{{ dotfiles_clone_path }}"
-        version: "{{ dotfiles_branch }}"
-      when: dotfiles_clone_skip_reason is falsy
+      ansible.builtin.command: git merge --ff-only --quiet origin/{{ dotfiles_branch }}
+      args:
+        chdir: "{{ dotfiles_clone_path }}"
+        # Lets check mode report the fast-forward instead of skipping it.
+        removes: "{{ dotfiles_clone_path }}/.git"
+      when:
+        - dotfiles_clone_skip_reason is falsy
+        - dotfiles_clone_divergence.stdout.split()[1] != '0'
 
     - name: Warn that the clone was left alone
       ansible.builtin.debug:
