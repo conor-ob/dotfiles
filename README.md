@@ -30,12 +30,22 @@ ansible-playbook tests/checks.yml             # check the result
 
 ### Git config
 
-The role clones this repo into the user's home if it isn't there (it doesn't update an existing clone yet, so pull it first), then symlinks the git files into that clone (ADR-0003), so edits in the clone take effect straight away and show up in `git status`:
+The role clones this repo into the user's home if it isn't there, or brings an existing clone up to date (see below), then symlinks the git files into that clone (ADR-0003), so edits in the clone take effect straight away and show up in `git status`:
 
 - `~/.gitconfig` → `files/git/.gitconfig`
 - `~/.config/git/ignore` → `files/git/.gitignore_global` (git's default global ignore file, so it works wherever the clone lives)
 
 The old one-line `[include]` stub at `~/.gitconfig` is replaced. Any other file already at either path is moved aside to `<path>.backup-<timestamp>` first, so check it for anything worth keeping.
+
+### Keeping the clone current
+
+Each run fast-forwards a clone that's clean and on `main` (ADR-0003), so running the role is how a machine gets the latest config. It never overwrites local work: a clone with uncommitted changes, on any other branch, with commits that aren't on `origin/main`, or that can't be fetched (offline, say) is left alone, and the run prints a warning naming the clone and why, then carries on:
+
+```
+"msg": "WARNING: left /home/claude/github/conor-ob/dotfiles alone because it has uncommitted changes"
+```
+
+Commit, push or stash the work, switch back to `main`, and run the role again.
 
 The role's inputs, all optional:
 
@@ -47,7 +57,7 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
 
 ### Everything else
 

@@ -69,3 +69,67 @@ if ! compgen -G '/home/claude/.gitconfig.backup-*' >/dev/null; then
   echo "::error::claude's own ~/.gitconfig wasn't kept as a backup"
   exit 1
 fi
+
+# The rest moves the remote on and runs the role again, to check it never overwrites local work.
+advance_remote() {
+  date +%s%N >/srv/dotfiles/ci-marker
+  git -C /srv/dotfiles add ci-marker
+  git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m "ci: $1"
+  chmod -R a+rX /srv/dotfiles
+}
+
+clone=github/conor-ob/dotfiles  # under each user's home
+clone_head() { sudo -u "$1" git -C "/home/$1/$clone" rev-parse HEAD; }
+
+echo "::group::A clean clone on the branch is fast-forwarded"
+advance_remote "move on"
+play dotfiles.yml admin
+if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ]; then
+  echo "::error::admin's clean clone wasn't fast-forwarded"
+  exit 1
+fi
+play dotfiles.yml admin | tee /tmp/after-fast-forward.log
+if grep -Eq 'changed=[1-9]' /tmp/after-fast-forward.log; then
+  echo "::error::The run after the fast-forward changed something"
+  exit 1
+fi
+echo "::endgroup::"
+
+# Runs the role for a user whose clone has local work, and checks it was left alone with a warning.
+expect_untouched() {
+  local user=$1 reason=$2 before
+  before=$(clone_head "$user")
+  advance_remote "move on past $user"
+  play dotfiles.yml "$user" | tee /tmp/untouched.log
+  if [ "$(clone_head "$user")" != "$before" ]; then
+    echo "::error::$user's clone was moved although $reason"
+    exit 1
+  fi
+  if ! grep -Fq "left /home/$user/$clone alone because $reason" /tmp/untouched.log; then
+    echo "::error::The run for $user didn't warn that its clone was left alone because $reason"
+    exit 1
+  fi
+  if grep -Eq 'changed=[1-9]' /tmp/untouched.log; then
+    echo "::error::The run for $user changed something although its clone was left alone"
+    exit 1
+  fi
+}
+
+echo "::group::A clone with uncommitted changes is left alone"
+echo '# local edit' | sudo -u claude tee -a "/home/claude/$clone/files/git/.gitconfig" >/dev/null
+expect_untouched claude "it has uncommitted changes"
+if ! sudo -u claude grep -Fxq '# local edit' "/home/claude/$clone/files/git/.gitconfig"; then
+  echo "::error::claude's uncommitted change was lost"
+  exit 1
+fi
+echo "::endgroup::"
+
+echo "::group::A clone on another branch is left alone"
+sudo -u admin git -C "/home/admin/$clone" switch -q -c feat/local-work
+expect_untouched admin "it's on feat/local-work, not ci"
+echo "::endgroup::"
+
+echo "::group::A clone with commits that aren't on the remote is left alone"
+sudo -u claude git -C "/home/claude/$clone" commit -q -am "local work"
+expect_untouched claude "it has commits that aren't on origin/ci"
+echo "::endgroup::"
