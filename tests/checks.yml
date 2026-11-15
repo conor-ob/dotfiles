@@ -77,3 +77,79 @@
               - dotfiles_ignore_file.stat.islnk | default(false)
               - dotfiles_ignore_file.stat.lnk_target == dotfiles_clone_path + '/files/git/.gitignore_global'
             fail_msg: "~/.config/git/ignore of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/git/.gitignore_global"
+
+        - name: Look at ~/.zshrc
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.zshrc"
+          register: dotfiles_zshrc
+
+        - name: Check ~/.zshrc is a symlink into the clone
+          ansible.builtin.assert:
+            that:
+              - dotfiles_zshrc.stat.islnk | default(false)
+              - dotfiles_zshrc.stat.lnk_target == dotfiles_clone_path + '/files/zsh/.zshrc'
+            fail_msg: "~/.zshrc of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/zsh/.zshrc"
+
+        # Each name is printed only if something that name defines is there after startup.
+        - name: Start a login shell and list what it loaded
+          ansible.builtin.command:
+            argv:
+              - zsh
+              - --login
+              - --interactive
+              - -c
+              - >-
+                loaded=();
+                [[ $ZSH_THEME == dracula ]] && (( $+functions[dracula_git_async] )) && loaded+=dracula;
+                (( $+functions[git_current_branch] && $+aliases[gst] )) && loaded+=git;
+                (( $+functions[_zsh_autosuggest_start] )) && loaded+=zsh-autosuggestions;
+                [[ -n $YSU_VERSION ]] && loaded+=you-should-use;
+                [[ -n $ZSH_HIGHLIGHT_VERSION ]] && loaded+=zsh-syntax-highlighting;
+                [[ -n ${fpath[(r)*/zsh-completions/src]} && -d ${fpath[(r)*/zsh-completions/src]} ]] && loaded+=zsh-completions;
+                print -r -- "loaded: $loaded"
+            chdir: "{{ dotfiles_home }}"
+          # As in any terminal or SSH session; with no terminal type, tput complains on stderr.
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_shell
+          changed_when: false
+          failed_when: false
+
+        - name: Check the login shell starts cleanly with the theme and all five plugins
+          ansible.builtin.assert:
+            that:
+              - dotfiles_shell.rc == 0
+              - dotfiles_shell.stderr == ''
+              - "(dotfiles_shell.stdout_lines | last | default('')) == 'loaded: dracula git zsh-autosuggestions you-should-use zsh-syntax-highlighting zsh-completions'"
+            fail_msg: "zsh for {{ dotfiles_user }} exited {{ dotfiles_shell.rc }}, printed '{{ dotfiles_shell.stdout }}' and '{{ dotfiles_shell.stderr }}' on stderr"
+
+        - name: Look at Ghostty's config
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/Library/Application Support/com.mitchellh.ghostty/config"
+          register: dotfiles_ghostty
+
+        - name: Check Ghostty's config is a symlink into the clone on the Mac
+          ansible.builtin.assert:
+            that:
+              - dotfiles_ghostty.stat.islnk | default(false)
+              - dotfiles_ghostty.stat.lnk_target == dotfiles_clone_path + '/files/ghostty/config'
+            fail_msg: "Ghostty's config for {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/ghostty/config"
+          when: ansible_facts['system'] == 'Darwin'
+
+        - name: Check no Ghostty config is linked on Linux
+          ansible.builtin.assert:
+            that: not dotfiles_ghostty.stat.exists
+            fail_msg: "{{ dotfiles_user }} has a Ghostty config on Linux"
+          when: ansible_facts['system'] == 'Linux'
+
+    - name: Look up the login shell of {{ dotfiles_user }}
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ dotfiles_user }}"
+      when: ansible_facts['system'] == 'Linux'
+
+    - name: Check zsh is the login shell of {{ dotfiles_user }}
+      ansible.builtin.assert:
+        that: ansible_facts['getent_passwd'][dotfiles_user][5] | basename == 'zsh'
+        fail_msg: "The login shell of {{ dotfiles_user }} is {{ ansible_facts['getent_passwd'][dotfiles_user][5] }}"
+      when: ansible_facts['system'] == 'Linux'

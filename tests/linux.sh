@@ -15,10 +15,11 @@ useradd --create-home --shell /bin/bash admin
 echo 'admin ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/admin
 useradd --create-home --shell /bin/bash claude
 
-# What the Mac has today: admin gets the old stub, claude gets a config of its own to keep as a backup.
+# What the Mac has today: admin gets the old stubs, claude gets a config of its own to keep as a backup.
 printf '[include]\n\tpath = ~/github/conor-ob/dotfiles/git/.gitconfig\n' >/home/admin/.gitconfig
+printf 'source $HOME/github/conor-ob/dotfiles/zsh/.zshrc\n' >/home/admin/.zshrc
 printf '[user]\n\tname = someone-else\n' >/home/claude/.gitconfig
-chown admin: /home/admin/.gitconfig
+chown admin: /home/admin/.gitconfig /home/admin/.zshrc
 chown claude: /home/claude/.gitconfig
 
 # The role clones from a copy of this checkout that both users can read, on a branch of its own,
@@ -67,6 +68,10 @@ done
 
 if ! compgen -G '/home/claude/.gitconfig.backup-*' >/dev/null; then
   echo "::error::claude's own ~/.gitconfig wasn't kept as a backup"
+  exit 1
+fi
+if compgen -G '/home/admin/.*.backup-*' >/dev/null; then
+  echo "::error::admin's old stubs were backed up rather than replaced"
   exit 1
 fi
 

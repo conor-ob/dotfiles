@@ -6,6 +6,14 @@
 - name: Find the user's home and clone
   ansible.builtin.import_tasks: user.yml
 
+# macOS already makes zsh every user's login shell.
+- name: Make zsh the login shell of {{ dotfiles_user }}
+  become: true
+  ansible.builtin.user:
+    name: "{{ dotfiles_user }}"
+    shell: /usr/bin/zsh
+  when: ansible_facts['system'] == 'Linux'
+
 # The user being set up may not be the user Ansible connected as, e.g. the claude user on the server.
 - name: Set up the user's config
   become: "{{ dotfiles_user != ansible_facts['user_id'] }}"
@@ -20,3 +28,7 @@
       loop_control:
         loop_var: dotfiles_link
         label: "{{ dotfiles_link.dest }}"
+      when: ansible_facts['system'] == 'Darwin' or not dotfiles_link.mac_only | default(false)
+
+    - name: Set up zsh with Oh My Zsh
+      ansible.builtin.include_tasks: zsh.yml

@@ -1,0 +1,18 @@
+---
+- name: Clone Oh My Zsh, the theme and the plugins if they're missing
+  ansible.builtin.git:
+    repo: "{{ item.repo }}"
+    dest: "{{ dotfiles_home }}/{{ item.dest }}"
+    update: false
+  loop: "{{ dotfiles_zsh_repos }}"
+  loop_control:
+    label: "{{ item.dest }}"
+
+# Oh My Zsh looks for <theme>.zsh-theme in custom/themes, not in a folder of its own. Linking it there
+# keeps Oh My Zsh's own clone clean. Forced, since in check mode nothing has been cloned yet.
+- name: Link the Dracula theme where Oh My Zsh looks for it
+  ansible.builtin.file:
+    src: dracula/dracula.zsh-theme
+    dest: "{{ dotfiles_home }}/.oh-my-zsh/custom/themes/dracula.zsh-theme"
+    state: link
+    force: true
