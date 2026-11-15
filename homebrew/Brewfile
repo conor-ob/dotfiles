@@ -1,3 +1,5 @@
+# Automate deployment, configuration, and upgrading
+brew "ansible"
 # Toolchain of the web
 brew "biome"
 # Get a file from an HTTP, HTTPS or FTP server
