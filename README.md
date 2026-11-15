@@ -51,7 +51,7 @@ The role clones [Oh My Zsh](https://ohmyz.sh) to `~/.oh-my-zsh`, and the theme a
 
 Oh My Zsh updates itself; the theme and plugins stay at whatever they were cloned at. On Linux, the role also installs zsh with apt and makes it the user's login shell.
 
-`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH`), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. Without Homebrew or nvm, the shell skips them silently.
+`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH`), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
 
 ### Keeping the clone current
 

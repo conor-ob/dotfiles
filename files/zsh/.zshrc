@@ -43,3 +43,7 @@ brew() {
       ;;
   esac
 }
+
+# Vite+ bin (https://viteplus.dev). Its env script registers completions with compdef,
+# so it is loaded after Oh My Zsh has run compinit. Skipped where Vite+ isn't installed.
+[ -s "$HOME/.config/vite-plus/env" ] && . "$HOME/.config/vite-plus/env"
