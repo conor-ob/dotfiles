@@ -1,0 +1,37 @@
+#!/bin/sh
+# Sorts a fresh `brew bundle dump`, read from stdin, into the shared Brewfile and the Mac-only
+# Brewfile.mac in the given folder (ADR-0004). Casks, mas and VS Code entries go to Brewfile.mac,
+# and so does a formula already listed there. Everything else goes to the shared Brewfile.
+# Each entry keeps the comment lines above it and its place in the dump, so the same dump
+# always gives the same files, and anything no longer in the dump is dropped.
+set -eu
+
+dir=$1
+mac=$dir/Brewfile.mac
+[ -f "$mac" ] || mac=/dev/null
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+awk -v mac="$mac" -v shared_out="$tmp/Brewfile" -v mac_out="$tmp/Brewfile.mac" '
+  # The first quoted string on a line: the formula, cask, app or extension name.
+  function name(line, parts) { split(line, parts, "\""); return parts[2] }
+
+  BEGIN {
+    while ((getline line <mac) > 0) {
+      if (line ~ /^brew /) mac_only[name(line)] = 1
+    }
+    printf "" >shared_out
+    printf "" >mac_out
+  }
+
+  /^[[:space:]]*$/ { next }
+  /^#/ { comments = comments $0 "\n"; next }
+  {
+    out = ($1 == "cask" || $1 == "mas" || $1 == "vscode" || ($1 == "brew" && name($0) in mac_only)) ? mac_out : shared_out
+    printf "%s%s\n", comments, $0 >out
+    comments = ""
+  }
+'
+
+mv "$tmp/Brewfile" "$dir/Brewfile"
+mv "$tmp/Brewfile.mac" "$dir/Brewfile.mac"

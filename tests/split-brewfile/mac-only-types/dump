@@ -1,0 +1,6 @@
+# GitHub command-line tool
+brew "gh"
+# Web browser
+cask "google-chrome"
+mas "Xcode", id: 497799835
+vscode "biomejs.biome"

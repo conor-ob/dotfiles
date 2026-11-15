@@ -123,6 +123,24 @@
               - "(dotfiles_zsh_startup.stdout_lines | last | default('')) == 'loaded: dracula git zsh-autosuggestions you-should-use zsh-syntax-highlighting zsh-completions'"
             fail_msg: "zsh for {{ dotfiles_user }} exited {{ dotfiles_zsh_startup.rc }}, printed '{{ dotfiles_zsh_startup.stdout }}' and '{{ dotfiles_zsh_startup.stderr }}' on stderr"
 
+        # Homebrew on Linux only ever matches the Brewfile in git (ADR-0004).
+        - name: Ask a login shell what brew is
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, whence -w brew]
+            chdir: "{{ dotfiles_home }}"
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_brew_kind
+          changed_when: false
+          failed_when: false
+          when: ansible_facts['system'] == 'Linux'
+
+        - name: Check brew isn't wrapped to re-dump the Brewfiles on Linux
+          ansible.builtin.assert:
+            that: "dotfiles_brew_kind.stdout != 'brew: function'"
+            fail_msg: "brew is a function in zsh for {{ dotfiles_user }} on Linux, so it would write the Brewfiles"
+          when: ansible_facts['system'] == 'Linux'
+
         - name: Look at Ghostty's config
           ansible.builtin.stat:
             path: "{{ dotfiles_home }}/Library/Application Support/com.mitchellh.ghostty/config"

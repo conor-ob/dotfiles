@@ -31,18 +31,25 @@ if [[ -n $HOMEBREW_PREFIX && -s $HOMEBREW_PREFIX/opt/nvm/nvm.sh ]]; then
   [ -s "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm" ] && \. "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
 fi
 
-# Re-dump the Brewfile whenever brew changes what's installed, so the change shows up in git.
-# npm globals are left out: they belong to whichever Node nvm has active.
+# On the Mac, re-dump the Brewfiles whenever brew changes what's installed, so the change shows up
+# in git. split-brewfile sorts the dump into the shared Brewfile and Brewfile.mac (ADR-0004).
+# npm globals are left out: they belong to whichever Node nvm has active. Elsewhere brew is left
+# alone, so Homebrew only ever matches the Brewfile in git.
 # This file is at files/zsh/.zshrc in the clone, with ~/.zshrc linked to it.
-DOTFILES_BREWFILE=${${(%):-%x}:A:h:h:h}/homebrew/Brewfile
-brew() {
-  command brew "$@" || return
-  case $1 in
-    install|uninstall|remove|rm|reinstall|tap|untap)
-      command brew bundle dump --file="$DOTFILES_BREWFILE" --force --no-npm >/dev/null
-      ;;
-  esac
-}
+if [[ $OSTYPE == darwin* ]]; then
+  DOTFILES_HOMEBREW=${${(%):-%x}:A:h:h}/homebrew
+  brew() {
+    command brew "$@" || return
+    case $1 in
+      install|uninstall|remove|rm|reinstall|tap|untap)
+        # Dumped first, so a failed dump never empties the Brewfiles.
+        local dump
+        dump=$(command brew bundle dump --file=- --no-npm) &&
+          print -r -- "$dump" | "$DOTFILES_HOMEBREW/split-brewfile" "$DOTFILES_HOMEBREW"
+        ;;
+    esac
+  }
+fi
 
 # Vite+ bin (https://viteplus.dev). Its env script registers completions with compdef,
 # so it is loaded after Oh My Zsh has run compinit. Skipped where Vite+ isn't installed.

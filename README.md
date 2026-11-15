@@ -6,15 +6,18 @@ Shell, terminal, git, Homebrew and Claude Code config for the Mac and the server
 
 | Path | Role |
 |---|---|
-| `files/zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `nvm`, and a `brew` wrapper that keeps `homebrew/Brewfile` in sync |
+| `files/zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `nvm`, and, on the Mac, a `brew` wrapper that keeps the Brewfiles in sync |
 | `files/ghostty/config` | Ghostty (Mac-only): bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `files/git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs and `rerere` |
 | `files/git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json`, `.claude/worktrees/` |
-| `homebrew/Brewfile` | Installed Homebrew formulae and casks, plus VS Code extensions, from `brew bundle dump` |
+| `files/homebrew/Brewfile` | Shared Homebrew formulae and taps, for every machine (ADR-0004) |
+| `files/homebrew/Brewfile.mac` | Mac-only: casks, Mac App Store apps, VS Code extensions and formulae kept off Linux, such as `ansible` |
+| `files/homebrew/split-brewfile` | Sorts a `brew bundle dump` into the two Brewfiles, for the `brew` wrapper |
 | `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); it sets up zsh and git config |
 | `dotfiles.yml` | Runs the role against localhost on the Mac |
 | `tests/checks.yml` | Checks what a user would see after the role runs |
+| `tests/split-brewfile.sh` | CI: sorts each fixture dump in `tests/split-brewfile/` and compares the Brewfiles with what's expected |
 | `tests/linux.sh` | CI: runs the role and the checks for an admin user and the `claude` user in a fresh Ubuntu 26.04 container |
 | `docs/agents` | Config for the agent skills: issue tracker, triage labels, domain docs |
 
@@ -73,7 +76,27 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, and a login shell that starts with nothing on stderr and has the theme and all five plugins loaded. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, and a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` left unwrapped. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
+
+A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.
+
+### Homebrew
+
+Homebrew packages are in two Brewfiles (ADR-0004): the shared `files/homebrew/Brewfile`, for every machine, and `files/homebrew/Brewfile.mac`, for the Mac only. Install them on the Mac with:
+
+```sh
+brew bundle install --file=~/github/conor-ob/dotfiles/files/homebrew/Brewfile
+brew bundle install --file=~/github/conor-ob/dotfiles/files/homebrew/Brewfile.mac
+```
+
+On the Mac, after any `brew install`, `uninstall`, `remove`, `rm`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps what's installed and `split-brewfile` sorts it into the two files, so the change shows up in `git status` for you to commit or discard:
+
+- casks, `mas` apps and VS Code extensions go to `Brewfile.mac`
+- a formula already in `Brewfile.mac` stays there, so moving a formula there by hand is a one-off decision
+- every other formula and tap goes to the shared `Brewfile`, so new tools reach the server by default
+- anything no longer installed is dropped from whichever file had it
+
+Each entry keeps its place in the dump, so a dump with nothing new changes nothing. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version nvm has active. On Linux the wrapper is off: Homebrew there only ever matches the shared `Brewfile` in git.
 
 ### Everything else
 
@@ -82,13 +105,5 @@ Claude Code's instructions aren't symlinked yet; a one-line stub points at this 
 ```sh
 echo '@~/github/conor-ob/dotfiles/claude/CLAUDE.md' > ~/.claude/CLAUDE.md
 ```
-
-Install everything in the Brewfile with:
-
-```sh
-brew bundle install --file=~/github/conor-ob/dotfiles/homebrew/Brewfile
-```
-
-After any `brew install`, `uninstall`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps the Brewfile, so the change shows up in `git status` for you to commit or discard. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version nvm has active.
 
 Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.

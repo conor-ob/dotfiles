@@ -1,0 +1,6 @@
+# Automate deployment, configuration, and upgrading
+brew "ansible"
+# Password manager that keeps all passwords secure behind one password
+cask "1password"
+mas "Xcode", id: 497799835
+vscode "biomejs.biome"
