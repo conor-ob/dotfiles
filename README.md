@@ -13,8 +13,9 @@ Shell, terminal, git, Homebrew and Claude Code config for the Mac and the server
 | `files/homebrew/Brewfile` | Shared Homebrew formulae and taps, for every machine (ADR-0004) |
 | `files/homebrew/Brewfile.mac` | Mac-only: casks, Mac App Store apps, VS Code extensions and formulae kept off Linux, such as `ansible` |
 | `files/homebrew/split-brewfile` | Sorts a `brew bundle dump` into the two Brewfiles, for the `brew` wrapper |
-| `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
-| `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); it sets up zsh, git config and Homebrew packages |
+| `files/claude/settings.json` | Claude Code settings: permissions, model, and the plugins and marketplaces every skill comes from (ADR-0006) |
+| `files/claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
+| `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); it sets up zsh, git config, Homebrew packages and Claude Code |
 | `dotfiles.yml` | Runs the role against localhost on the Mac |
 | `tests/checks.yml` | Checks what a user would see after the role runs |
 | `tests/split-brewfile.sh` | CI: sorts each fixture dump in `tests/split-brewfile/` and compares the Brewfiles with what's expected |
@@ -38,9 +39,11 @@ The role clones this repo into the user's home if it isn't there, or brings an e
 - `~/.zshrc` → `files/zsh/.zshrc`
 - `~/.gitconfig` → `files/git/.gitconfig`
 - `~/.config/git/ignore` → `files/git/.gitignore_global` (git's default global ignore file, so it works wherever the clone lives)
+- `~/.claude/settings.json` → `files/claude/settings.json`
+- `~/.claude/CLAUDE.md` → `files/claude/CLAUDE.md`
 - On the Mac only, `~/Library/Application Support/com.mitchellh.ghostty/config` → `files/ghostty/config`
 
-The old one-line stubs (`source ...` in `~/.zshrc`, `[include]` in `~/.gitconfig`, `config-file=...` in Ghostty's config) are replaced. Any other file already at one of these paths is moved aside to `<path>.backup-<timestamp>` first, so check it for anything worth keeping.
+The old one-line stubs (`source ...` in `~/.zshrc`, `[include]` in `~/.gitconfig`, `@...` in `~/.claude/CLAUDE.md`, `config-file=...` in Ghostty's config) are replaced. Any other file already at one of these paths is moved aside to `<path>.backup-<timestamp>` first, so check it for anything worth keeping.
 
 ### zsh
 
@@ -76,7 +79,7 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, and nvm, `gh` and `pnpm` running from it. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
 
 A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.
 
@@ -98,12 +101,21 @@ On the Mac, after any `brew install`, `uninstall`, `remove`, `rm`, `reinstall`, 
 
 Each entry keeps its place in the dump, so a dump with nothing new changes nothing. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version nvm has active. On Linux the wrapper is off: Homebrew there only ever matches the shared `Brewfile` in git.
 
-### Everything else
+### Claude Code
 
-Claude Code's instructions aren't symlinked yet; a one-line stub points at this repo, so edits here take effect without copying anything:
+Claude Code comes from each machine's package manager, on the stable channel (ADR-0007), and is updated by our own update runs, not by Claude Code itself:
+
+- On the Mac, it's the `claude-code` cask in `Brewfile.mac`.
+- On Linux, the role adds Anthropic's apt `stable` repository at `/etc/apt/sources.list.d/claude-code.list`, with its signing key at `/etc/apt/keyrings/claude-code.asc`, and installs the `claude-code` package once for every user. The run fails if the key's fingerprint isn't the one Anthropic publishes, `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`.
+
+Every skill comes from a plugin enabled in `files/claude/settings.json` under `enabledPlugins` (ADR-0006). For each user, the role adds every marketplace listed under `extraKnownMarketplaces` that Claude Code doesn't have yet, then runs `claude plugin install` for every enabled plugin that isn't installed, so re-running it changes nothing. The default `claude-plugins-official` marketplace is listed there too: Claude Code writes any marketplace it adds into `settings.json`, so listing them all keeps the clone clean.
+
+Since `settings.json` is linked, enabling a plugin or changing a setting in Claude Code on any machine changes the clone, ready to commit. Claude Code rewrites `"model": "opus"` as `"opus[1m]"` whenever it saves the file, so the shared file says `opus[1m]` to begin with. The `autoMode` block Claude Code generates is kept out of it, since it describes one machine.
+
+Logging in is manual, once per user on each machine:
 
 ```sh
-echo '@~/github/conor-ob/dotfiles/claude/CLAUDE.md' > ~/.claude/CLAUDE.md
+claude auth login
 ```
 
 Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.

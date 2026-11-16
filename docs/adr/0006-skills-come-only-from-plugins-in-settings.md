@@ -2,7 +2,7 @@
 
 Agreed 2026-11-11.
 
-Every Claude Code skill comes from a plugin listed in the shared `claude/settings.json`, under `enabledPlugins`, with any non-default marketplace under `extraKnownMarketplaces`. The role also runs `claude plugin install` for each listed plugin, in case Claude Code doesn't install them on its own from settings. Enabling a plugin on any machine changes the shared settings, so every machine ends up with the same skills.
+Every Claude Code skill comes from a plugin listed in the shared `files/claude/settings.json`, under `enabledPlugins`, with every marketplace they come from under `extraKnownMarketplaces`. That includes the default `claude-plugins-official`: Claude Code writes any marketplace it adds into settings, so listing them all means adding one leaves the clone clean. The role also runs `claude plugin install` for each listed plugin, in case Claude Code doesn't install them on its own from settings. Enabling a plugin on any machine changes the shared settings, so every machine ends up with the same skills.
 
 ## Considered options
 

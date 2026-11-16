@@ -1,0 +1,45 @@
+---
+# Every skill comes from a plugin enabled in the shared settings (ADR-0006). Claude Code may not install
+# them from settings on its own, so the role adds each listed marketplace and installs each enabled plugin.
+# Every marketplace is listed in settings, the default one too, so adding one leaves settings unchanged.
+- name: Read the shared Claude Code settings
+  ansible.builtin.set_fact:
+    dotfiles_claude_settings: "{{ lookup('ansible.builtin.file', role_path + '/files/claude/settings.json') | from_json }}"
+
+- name: Look for claude
+  ansible.builtin.stat:
+    path: "{{ dotfiles_claude_path }}"
+  register: dotfiles_claude_bin
+
+# A dry run on a fresh Linux machine has no Claude Code yet to ask. A real run without it fails here.
+- name: Install the plugins enabled in the shared settings
+  when: dotfiles_claude_bin.stat.exists or not ansible_check_mode
+  block:
+    - name: List the marketplaces Claude Code has added
+      ansible.builtin.command: "{{ dotfiles_claude_path }} plugin marketplace list --json"
+      register: dotfiles_claude_marketplaces
+      changed_when: false
+      check_mode: false
+
+    - name: Add each marketplace listed in the shared settings
+      ansible.builtin.command:
+        argv: ["{{ dotfiles_claude_path }}", plugin, marketplace, add, "{{ item.value.source.repo }}"]
+        # Lets check mode report the add instead of skipping it.
+        removes: "{{ dotfiles_claude_path }}"
+      loop: "{{ dotfiles_claude_settings.extraKnownMarketplaces | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: item.key not in dotfiles_claude_marketplaces.stdout | from_json | map(attribute='name')
+
+    - name: List the plugins Claude Code has installed
+      ansible.builtin.command: "{{ dotfiles_claude_path }} plugin list --json"
+      register: dotfiles_claude_plugins
+      changed_when: false
+      check_mode: false
+
+    - name: Install each plugin enabled in the shared settings
+      ansible.builtin.command:
+        argv: ["{{ dotfiles_claude_path }}", plugin, install, "{{ item }}"]
+        removes: "{{ dotfiles_claude_path }}"
+      loop: "{{ dotfiles_claude_settings.enabledPlugins | dict2items | selectattr('value') | map(attribute='key') }}"
+      when: item not in dotfiles_claude_plugins.stdout | from_json | map(attribute='id')

@@ -40,3 +40,6 @@
 
     - name: Set up zsh with Oh My Zsh
       ansible.builtin.include_tasks: zsh.yml
+
+    - name: Install Claude Code's plugins
+      ansible.builtin.include_tasks: claude.yml
