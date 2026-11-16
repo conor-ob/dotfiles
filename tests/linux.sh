@@ -32,6 +32,10 @@ git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m ci
 chmod -R a+rX /srv/dotfiles
 git config --system --add safe.directory /srv/dotfiles
 
+# The role installs from the Brewfiles in this copy. Linux must never read Brewfile.mac (ADR-0004), so
+# here it fails whatever evaluates it. Only the working tree changes, so the clones get the real one.
+echo 'raise "Brewfile.mac was read on Linux"' >/srv/dotfiles/files/homebrew/Brewfile.mac
+
 play() {
   local playbook=$1 user=$2
   shift 2

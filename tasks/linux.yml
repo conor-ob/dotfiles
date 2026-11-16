@@ -1,8 +1,9 @@
 ---
 # acl lets Ansible hand its module files to an unprivileged user it switches to, such as the claude user.
-- name: Install git, acl and zsh
+# build-essential, procps, curl and file are what Homebrew needs on Linux.
+- name: Install git, acl, zsh and Homebrew's prerequisites
   become: true
   ansible.builtin.apt:
-    name: [git, acl, zsh]
+    name: [git, acl, zsh, build-essential, procps, curl, file]
     update_cache: true
     cache_valid_time: 3600

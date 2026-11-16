@@ -4,6 +4,7 @@
   hosts: localhost
   vars_files:
     - ../defaults/main.yml
+    - ../vars/main.yml
   tasks:
     - name: Find the user's home and clone
       ansible.builtin.import_tasks: ../tasks/user.yml
@@ -135,11 +136,65 @@
           failed_when: false
           when: ansible_facts['system'] == 'Linux'
 
-        - name: Check brew isn't wrapped to re-dump the Brewfiles on Linux
+        - name: Check brew is Homebrew's own command on Linux, not wrapped to re-dump the Brewfiles
           ansible.builtin.assert:
-            that: "dotfiles_brew_kind.stdout in ['brew: command', 'brew: none']"
+            that: "dotfiles_brew_kind.stdout == 'brew: command'"
             fail_msg: "brew in zsh for {{ dotfiles_user }} on Linux is '{{ dotfiles_brew_kind.stdout }}' ({{ dotfiles_brew_kind.stderr }}), not Homebrew's own command"
           when: ansible_facts['system'] == 'Linux'
+
+        - name: Run nvm and Homebrew's gh and pnpm from a login shell
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, nvm --version && gh --version && pnpm --version]
+            chdir: "{{ dotfiles_home }}"
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_tools
+          changed_when: false
+          failed_when: false
+
+        - name: Check nvm, gh and pnpm all run
+          ansible.builtin.assert:
+            that: dotfiles_tools.rc == 0
+            fail_msg: "nvm, gh or pnpm didn't run for {{ dotfiles_user }}: {{ dotfiles_tools.stdout }}{{ dotfiles_tools.stderr }}"
+
+        # Only the Homebrew owner can change what's installed (ADR-0005).
+        - name: Try to install a package as a user that doesn't own Homebrew
+          when: dotfiles_user != dotfiles_homebrew_owner
+          block:
+            - name: Mark the time before brew install
+              ansible.builtin.tempfile:
+                state: file
+              register: dotfiles_stamp
+              changed_when: false
+
+            - name: Run brew install from a login shell
+              ansible.builtin.command:
+                argv: [zsh, --login, --interactive, -c, brew install hello]
+                chdir: "{{ dotfiles_home }}"
+              environment:
+                TERM: xterm-256color
+              register: dotfiles_brew_install
+              changed_when: false
+              failed_when: false
+
+            - name: Look for anything in Homebrew changed since then
+              ansible.builtin.command:
+                argv: [find, "{{ dotfiles_homebrew_prefix }}", -newer, "{{ dotfiles_stamp.path }}", -print, -quit]
+              register: dotfiles_brew_changes
+              changed_when: false
+
+            - name: Remove the time mark
+              ansible.builtin.file:
+                path: "{{ dotfiles_stamp.path }}"
+                state: absent
+              changed_when: false
+
+            - name: Check brew install failed and changed nothing
+              ansible.builtin.assert:
+                that:
+                  - dotfiles_brew_install.rc != 0
+                  - dotfiles_brew_changes.stdout == ''
+                fail_msg: "brew install for {{ dotfiles_user }} exited {{ dotfiles_brew_install.rc }} and changed '{{ dotfiles_brew_changes.stdout }}'"
 
         - name: Look at Ghostty's config
           ansible.builtin.stat:
@@ -170,4 +225,43 @@
       ansible.builtin.assert:
         that: ansible_facts['getent_passwd'][dotfiles_user][5] | basename == 'zsh'
         fail_msg: "The login shell of {{ dotfiles_user }} is {{ ansible_facts['getent_passwd'][dotfiles_user][5] }}"
+      when: ansible_facts['system'] == 'Linux'
+
+    # Homebrew refreshes its package data under its own folder, so only the Homebrew owner can ask it.
+    - name: Ask Homebrew whether each Brewfile for this machine is installed
+      become: "{{ dotfiles_homebrew_owner != ansible_facts['user_id'] }}"
+      become_user: "{{ dotfiles_homebrew_owner }}"
+      ansible.builtin.command:
+        argv:
+          - "{{ dotfiles_homebrew_prefix }}/bin/brew"
+          - bundle
+          - check
+          - --file={{ playbook_dir }}/../{{ dotfiles_brewfile.path }}
+      loop: "{{ dotfiles_brewfiles }}"
+      loop_control:
+        loop_var: dotfiles_brewfile
+        label: "{{ dotfiles_brewfile.path }}"
+      when: ansible_facts['system'] == 'Darwin' or not dotfiles_brewfile.mac_only | default(false)
+      register: dotfiles_bundle_check
+      changed_when: false
+      failed_when: false
+
+    - name: Check each Brewfile for this machine is installed
+      ansible.builtin.assert:
+        that: item.rc == 0
+        fail_msg: "{{ item.dotfiles_brewfile.path }} isn't fully installed: {{ item.stdout }}{{ item.stderr }}"
+      loop: "{{ dotfiles_bundle_check.results | rejectattr('skipped', 'defined') }}"
+      loop_control:
+        label: "{{ item.dotfiles_brewfile.path }}"
+
+    - name: Look at Homebrew's folder
+      ansible.builtin.stat:
+        path: "{{ dotfiles_homebrew_prefix }}"
+      register: dotfiles_homebrew_dir
+      when: ansible_facts['system'] == 'Linux'
+
+    - name: Check Homebrew is owned by {{ dotfiles_homebrew_owner }}
+      ansible.builtin.assert:
+        that: dotfiles_homebrew_dir.stat.pw_name | default('') == dotfiles_homebrew_owner
+        fail_msg: "{{ dotfiles_homebrew_prefix }} is owned by {{ dotfiles_homebrew_dir.stat.pw_name | default('nobody, as it is missing') }}, not {{ dotfiles_homebrew_owner }}"
       when: ansible_facts['system'] == 'Linux'
