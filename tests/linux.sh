@@ -18,9 +18,12 @@ useradd --create-home --shell /bin/bash claude
 # What the Mac has today: admin gets the old stubs, claude gets a config of its own to keep as a backup.
 printf '[include]\n\tpath = ~/github/conor-ob/dotfiles/git/.gitconfig\n' >/home/admin/.gitconfig
 printf 'source $HOME/github/conor-ob/dotfiles/zsh/.zshrc\n' >/home/admin/.zshrc
+mkdir /home/admin/.claude /home/claude/.claude
+printf '@~/github/conor-ob/dotfiles/claude/CLAUDE.md\n' >/home/admin/.claude/CLAUDE.md
 printf '[user]\n\tname = someone-else\n' >/home/claude/.gitconfig
-chown admin: /home/admin/.gitconfig /home/admin/.zshrc
-chown claude: /home/claude/.gitconfig
+printf '{"model": "sonnet"}\n' >/home/claude/.claude/settings.json
+chown -R admin: /home/admin/.gitconfig /home/admin/.zshrc /home/admin/.claude
+chown -R claude: /home/claude/.gitconfig /home/claude/.claude
 
 # The role clones from a copy of this checkout that both users can read, on a branch of its own,
 # so it sets up the code under test rather than main.
@@ -62,6 +65,12 @@ for user in "${users[@]}"; do
     echo "::error::The second run for $user changed something"
     exit 1
   fi
+  # Installing plugins must not rewrite the linked settings.json, or every new clone has local work.
+  if [ -n "$(sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" status --porcelain)" ]; then
+    echo "::error::The runs for $user left changes in its clone:"
+    sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" diff
+    exit 1
+  fi
 done
 
 for user in "${users[@]}"; do
@@ -70,11 +79,13 @@ for user in "${users[@]}"; do
   echo "::endgroup::"
 done
 
-if ! compgen -G '/home/claude/.gitconfig.backup-*' >/dev/null; then
-  echo "::error::claude's own ~/.gitconfig wasn't kept as a backup"
-  exit 1
-fi
-if compgen -G '/home/admin/.*.backup-*' >/dev/null; then
+for file in .gitconfig .claude/settings.json; do
+  if ! compgen -G "/home/claude/$file.backup-*" >/dev/null; then
+    echo "::error::claude's own ~/$file wasn't kept as a backup"
+    exit 1
+  fi
+done
+if compgen -G '/home/admin/.*.backup-*' >/dev/null || compgen -G '/home/admin/.claude/*.backup-*' >/dev/null; then
   echo "::error::admin's old stubs were backed up rather than replaced"
   exit 1
 fi

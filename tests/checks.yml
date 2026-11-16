@@ -91,6 +91,22 @@
               - dotfiles_zshrc.stat.lnk_target == dotfiles_clone_path + '/files/zsh/.zshrc'
             fail_msg: "~/.zshrc of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/zsh/.zshrc"
 
+        - name: Look at ~/.claude/settings.json and ~/.claude/CLAUDE.md
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.claude/{{ item }}"
+          loop: [settings.json, CLAUDE.md]
+          register: dotfiles_claude_files
+
+        - name: Check ~/.claude/settings.json and ~/.claude/CLAUDE.md are symlinks into the clone
+          ansible.builtin.assert:
+            that:
+              - item.stat.islnk | default(false)
+              - item.stat.lnk_target == dotfiles_clone_path + '/files/claude/' + item.item
+            fail_msg: "~/.claude/{{ item.item }} of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/claude/{{ item.item }}"
+          loop: "{{ dotfiles_claude_files.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
         # Each name is printed only if something that name defines is there after startup.
         - name: Start a login shell and list what it loaded
           ansible.builtin.command:
@@ -156,6 +172,50 @@
           ansible.builtin.assert:
             that: dotfiles_tools.rc == 0
             fail_msg: "nvm, gh or pnpm didn't run for {{ dotfiles_user }}: {{ dotfiles_tools.stdout }}{{ dotfiles_tools.stderr }}"
+
+        # On Linux it's the claude-code package from Anthropic's apt repository (ADR-0007).
+        - name: Run claude from a login shell and find the package and repository it came from
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, 'claude --version && apt-cache policy claude-code && dpkg -S ${commands[claude]:A}']
+            chdir: "{{ dotfiles_home }}"
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_claude_version
+          changed_when: false
+          failed_when: false
+          when: ansible_facts['system'] == 'Linux'
+
+        - name: Check claude runs from the claude-code apt package on Linux
+          ansible.builtin.assert:
+            that:
+              - dotfiles_claude_version.rc == 0
+              - "'https://downloads.claude.ai/claude-code/apt/stable stable/main' in dotfiles_claude_version.stdout"
+              - "(dotfiles_claude_version.stdout_lines | last | default('')).startswith('claude-code: ')"
+            fail_msg: "claude for {{ dotfiles_user }} exited {{ dotfiles_claude_version.rc }}: {{ dotfiles_claude_version.stdout }}{{ dotfiles_claude_version.stderr }}"
+          when: ansible_facts['system'] == 'Linux'
+
+        # Every skill comes from a plugin enabled in the shared settings (ADR-0006).
+        - name: List the plugins Claude Code has installed
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, claude plugin list --json]
+            chdir: "{{ dotfiles_home }}"
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_claude_plugins
+          changed_when: false
+          failed_when: false
+
+        - name: Check every plugin enabled in the shared settings is installed and enabled
+          vars:
+            dotfiles_enabled_plugins: >-
+              {{ (lookup('ansible.builtin.file', playbook_dir + '/../files/claude/settings.json') | from_json).enabledPlugins
+                 | dict2items | selectattr('value') | map(attribute='key') | list }}
+            dotfiles_installed_plugins: >-
+              {{ dotfiles_claude_plugins.stdout | from_json | selectattr('enabled') | map(attribute='id') | list
+                 if dotfiles_claude_plugins.rc == 0 else [] }}
+          ansible.builtin.assert:
+            that: dotfiles_enabled_plugins | difference(dotfiles_installed_plugins) | length == 0
+            fail_msg: "Claude Code for {{ dotfiles_user }} is missing {{ dotfiles_enabled_plugins | difference(dotfiles_installed_plugins) | join(', ') }}: {{ dotfiles_claude_plugins.stdout }}{{ dotfiles_claude_plugins.stderr }}"
 
         # Only the Homebrew owner can change what's installed (ADR-0005).
         - name: Try to install a package as a user that doesn't own Homebrew

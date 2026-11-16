@@ -12,6 +12,12 @@ dotfiles_links:
   - dest: .zshrc
     src: files/zsh/.zshrc
     stub: "source $HOME/github/conor-ob/dotfiles/zsh/.zshrc\n"
+  # Claude Code writes settings.json through the link rather than replacing it, checked in claude-code 2.1.311.
+  - dest: .claude/settings.json
+    src: files/claude/settings.json
+  - dest: .claude/CLAUDE.md
+    src: files/claude/CLAUDE.md
+    stub: "@~/github/conor-ob/dotfiles/claude/CLAUDE.md\n"
   - dest: Library/Application Support/com.mitchellh.ghostty/config
     src: files/ghostty/config
     stub: "config-file=\"~/github/conor-ob/dotfiles/ghostty/config\"\n"
@@ -41,3 +47,9 @@ dotfiles_brewfiles:
   - path: files/homebrew/Brewfile
   - path: files/homebrew/Brewfile.mac
     mac_only: true
+
+# The fingerprint Anthropic publishes for the key that signs its apt repository (ADR-0007).
+dotfiles_claude_key_fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+
+# Claude Code from the claude-code cask on the Mac, and from Anthropic's apt package on Linux (ADR-0007).
+dotfiles_claude_path: "{{ dotfiles_homebrew_prefix + '/bin/claude' if ansible_facts['system'] == 'Darwin' else '/usr/bin/claude' }}"
