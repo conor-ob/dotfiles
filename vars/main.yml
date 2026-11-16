@@ -32,3 +32,12 @@ dotfiles_zsh_repos:
     dest: .oh-my-zsh/custom/plugins/zsh-syntax-highlighting
   - repo: https://github.com/zsh-users/zsh-completions.git
     dest: .oh-my-zsh/custom/plugins/zsh-completions
+
+# Homebrew's default location on each platform. On Linux it's the only one with bottles (ADR-0005).
+dotfiles_homebrew_prefix: "{{ '/opt/homebrew' if ansible_facts['system'] == 'Darwin' else '/home/linuxbrew/.linuxbrew' }}"
+
+# The Brewfiles the role installs from its own copy of this repo, and whether each is Mac-only (ADR-0004).
+dotfiles_brewfiles:
+  - path: files/homebrew/Brewfile
+  - path: files/homebrew/Brewfile.mac
+    mac_only: true

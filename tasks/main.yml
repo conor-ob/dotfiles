@@ -14,6 +14,14 @@
     shell: /usr/bin/zsh
   when: ansible_facts['system'] == 'Linux'
 
+# Homebrew has one owner, so its tasks run as that user even when setting up another (ADR-0005).
+- name: Install Homebrew packages as {{ dotfiles_homebrew_owner }}
+  become: "{{ dotfiles_homebrew_owner != ansible_facts['user_id'] }}"
+  become_user: "{{ dotfiles_homebrew_owner }}"
+  block:
+    - name: Install Homebrew and the Brewfiles
+      ansible.builtin.import_tasks: homebrew.yml
+
 # The user being set up may not be the user Ansible connected as, e.g. the claude user on the server.
 - name: Set up the user's config
   become: "{{ dotfiles_user != ansible_facts['user_id'] }}"

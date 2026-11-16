@@ -1,0 +1,24 @@
+---
+# Homebrew counts an outdated package as not installed, so a run also upgrades it (ADR-0005).
+- name: Ask Homebrew whether {{ dotfiles_brewfile.path }} is installed
+  ansible.builtin.command:
+    argv:
+      - "{{ dotfiles_homebrew_prefix }}/bin/brew"
+      - bundle
+      - check
+      - --file={{ role_path }}/{{ dotfiles_brewfile.path }}
+  register: dotfiles_bundle_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install or upgrade what's missing or outdated in {{ dotfiles_brewfile.path }}
+  ansible.builtin.command:
+    argv:
+      - "{{ dotfiles_homebrew_prefix }}/bin/brew"
+      - bundle
+      - install
+      - --file={{ role_path }}/{{ dotfiles_brewfile.path }}
+    # Lets check mode report the install instead of skipping it.
+    removes: "{{ role_path }}/{{ dotfiles_brewfile.path }}"
+  when: dotfiles_bundle_check.rc != 0

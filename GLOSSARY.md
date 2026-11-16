@@ -21,6 +21,9 @@ _Avoid_: environment (too vague), install
 **Admin user**:
 The server's own user, with sudo. It owns Homebrew on the server and is the user Ansible connects as.
 
+**Homebrew owner**:
+The one user that can change what Homebrew has installed on a machine: the admin user on the server, and the user being set up on the Mac. Every other user can only run what's installed.
+
 **`claude` user**:
 The server user that Claude Code sessions run as, with no sudo. It gets the same user setup as the admin user.
 

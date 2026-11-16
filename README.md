@@ -14,7 +14,7 @@ Shell, terminal, git, Homebrew and Claude Code config for the Mac and the server
 | `files/homebrew/Brewfile.mac` | Mac-only: casks, Mac App Store apps, VS Code extensions and formulae kept off Linux, such as `ansible` |
 | `files/homebrew/split-brewfile` | Sorts a `brew bundle dump` into the two Brewfiles, for the `brew` wrapper |
 | `claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
-| `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); it sets up zsh and git config |
+| `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002); it sets up zsh, git config and Homebrew packages |
 | `dotfiles.yml` | Runs the role against localhost on the Mac |
 | `tests/checks.yml` | Checks what a user would see after the role runs |
 | `tests/split-brewfile.sh` | CI: sorts each fixture dump in `tests/split-brewfile/` and compares the Brewfiles with what's expected |
@@ -54,7 +54,7 @@ The role clones [Oh My Zsh](https://ohmyz.sh) to `~/.oh-my-zsh`, and the theme a
 
 Oh My Zsh updates itself; the theme and plugins stay at whatever they were cloned at. On Linux, the role also installs zsh with apt and makes it the user's login shell.
 
-`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH`), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
+`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH` or in Homebrew's default locations), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
 
 ### Keeping the clone current
 
@@ -76,18 +76,18 @@ The role's inputs, all optional:
 | `dotfiles_repo` | `https://github.com/conor-ob/dotfiles.git` |
 | `dotfiles_branch` | `main` |
 
-The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, and a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` left unwrapped. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
+The server's playbook (in the homelab repo, still to come) will connect as the admin user and run the role once for itself and once for the `claude` user. CI does the same on every PR in a fresh Ubuntu 26.04 container, fails if a second run changes anything, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, and nvm, `gh` and `pnpm` running from it. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, while clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning.
 
 A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.
 
 ### Homebrew
 
-Homebrew packages are in two Brewfiles (ADR-0004): the shared `files/homebrew/Brewfile`, for every machine, and `files/homebrew/Brewfile.mac`, for the Mac only. Install them on the Mac with:
+Homebrew packages are in two Brewfiles (ADR-0004): the shared `files/homebrew/Brewfile`, for every machine, and `files/homebrew/Brewfile.mac`, for the Mac only. The role installs them from its own copy of this repo with `brew bundle install`, as the Homebrew owner (`dotfiles_homebrew_owner`), whichever user it's setting up:
 
-```sh
-brew bundle install --file=~/github/conor-ob/dotfiles/files/homebrew/Brewfile
-brew bundle install --file=~/github/conor-ob/dotfiles/files/homebrew/Brewfile.mac
-```
+- On the Mac, Homebrew comes from [its installer](https://brew.sh) before the role first runs, in `/opt/homebrew`. The role installs both Brewfiles.
+- On Linux, the role installs Homebrew's prerequisites (`build-essential`, `procps`, `curl`, `file`) with apt, then installs Homebrew in its default location, `/home/linuxbrew/.linuxbrew`, owned by the Homebrew owner, and installs the shared `Brewfile` only. `Brewfile.mac` is never read.
+
+Each run installs what's missing and upgrades what's outdated, so a run reports changes whenever a package has a new release. On the server the admin user owns Homebrew (ADR-0005): every user can run what's installed, but for any other user, such as `claude`, `brew install`, `upgrade` and `uninstall` fail without changing anything. A new tool reaches the server through a PR to the shared `Brewfile` and the next role run.
 
 On the Mac, after any `brew install`, `uninstall`, `remove`, `rm`, `reinstall`, `tap` or `untap`, the `brew` wrapper in `.zshrc` re-dumps what's installed and `split-brewfile` sorts it into the two files, so the change shows up in `git status` for you to commit or discard:
 

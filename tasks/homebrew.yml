@@ -1,0 +1,56 @@
+---
+# The Mac's Homebrew comes from its own installer, before the role first runs.
+- name: Install Homebrew on Linux
+  when: ansible_facts['system'] == 'Linux'
+  block:
+    - name: Create Homebrew's folder, owned by {{ dotfiles_homebrew_owner }}
+      become: true
+      become_user: root
+      ansible.builtin.file:
+        path: "{{ dotfiles_homebrew_prefix }}"
+        state: directory
+        owner: "{{ dotfiles_homebrew_owner }}"
+        mode: "0755"
+
+    # What Homebrew's installer does once the folder is there, without the installer's own sudo calls.
+    - name: Clone Homebrew if it's missing
+      ansible.builtin.git:
+        repo: https://github.com/Homebrew/brew.git
+        dest: "{{ dotfiles_homebrew_prefix }}/Homebrew"
+        update: false
+
+    - name: Create Homebrew's bin
+      ansible.builtin.file:
+        path: "{{ dotfiles_homebrew_prefix }}/bin"
+        state: directory
+        mode: "0755"
+
+    - name: Link brew into Homebrew's bin
+      ansible.builtin.file:
+        src: ../Homebrew/bin/brew
+        dest: "{{ dotfiles_homebrew_prefix }}/bin/brew"
+        state: link
+        force: true
+
+    # Moves the fresh clone to the latest release and fetches what it needs to install packages.
+    # A plain clone has no FETCH_HEAD until brew update first fetches, so a failed update is retried.
+    - name: Bring the fresh Homebrew up to date
+      ansible.builtin.command:
+        cmd: "{{ dotfiles_homebrew_prefix }}/bin/brew update --force --quiet"
+        creates: "{{ dotfiles_homebrew_prefix }}/Homebrew/.git/FETCH_HEAD"
+
+- name: Look for brew
+  ansible.builtin.stat:
+    path: "{{ dotfiles_homebrew_prefix }}/bin/brew"
+  register: dotfiles_brew_bin
+
+# A dry run on a fresh Linux machine has no Homebrew yet to ask.
+- name: Install each Brewfile for this machine
+  ansible.builtin.include_tasks: brewfile.yml
+  loop: "{{ dotfiles_brewfiles }}"
+  loop_control:
+    loop_var: dotfiles_brewfile
+    label: "{{ dotfiles_brewfile.path }}"
+  when:
+    - dotfiles_brew_bin.stat.exists
+    - ansible_facts['system'] == 'Darwin' or not dotfiles_brewfile.mac_only | default(false)
