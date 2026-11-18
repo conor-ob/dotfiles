@@ -121,6 +121,34 @@ if grep -Eq 'changed=[1-9]' /tmp/after-fast-forward.log; then
 fi
 echo "::endgroup::"
 
+# On the Mac, dotfiles.yml runs the role from the clone itself, so the Brewfiles it installs are the clone's.
+play_from_clone() {
+  (cd "/home/admin/$clone" && sudo -u admin -H ansible-playbook dotfiles.yml \
+    -e dotfiles_repo=/srv/dotfiles -e dotfiles_branch=ci)
+}
+brew_has() { sudo -u admin -H /home/linuxbrew/.linuxbrew/bin/brew list --formula "$1" >/dev/null 2>&1; }
+
+echo "::group::A run from the clone installs a formula the fast-forward added"
+printf '# Program providing model for GNU coding standards and practices\nbrew "hello"\n' >>/srv/dotfiles/files/homebrew/Brewfile
+git -C /srv/dotfiles add files/homebrew/Brewfile
+git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m "ci: add hello to the Brewfile"
+chmod -R a+rX /srv/dotfiles
+if brew_has hello; then
+  echo "::error::hello was installed before the Brewfile asked for it"
+  exit 1
+fi
+play_from_clone
+if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ] || ! brew_has hello; then
+  echo "::error::The run from admin's clone didn't fast-forward it and install hello in the same run"
+  exit 1
+fi
+play_from_clone | tee /tmp/after-brewfile.log
+if grep -Eq 'changed=[1-9]' /tmp/after-brewfile.log; then
+  echo "::error::The run after installing hello changed something"
+  exit 1
+fi
+echo "::endgroup::"
+
 # Runs the role for a user whose clone has local work, and checks it was left alone with a warning.
 expect_untouched() {
   local user=$1 reason=$2 before
@@ -153,6 +181,22 @@ echo "::endgroup::"
 echo "::group::A clone on another branch is left alone"
 sudo -u admin git -C "/home/admin/$clone" switch -q -c feat/local-work
 expect_untouched admin "it's on feat/local-work, not ci"
+echo "::endgroup::"
+
+# admin's clone is still on feat/local-work from the group above.
+echo "::group::A clone left alone still installs its own Brewfiles"
+printf '# Banner-like program prints strings as ASCII art\nbrew "figlet"\n' \
+  | sudo -u admin tee -a "/home/admin/$clone/files/homebrew/Brewfile" >/dev/null
+sudo -u admin git -C "/home/admin/$clone" commit -q -am "local work: add figlet"
+play_from_clone | tee /tmp/local-brewfile.log
+if ! grep -Fq "left /home/admin/$clone alone because it's on feat/local-work, not ci" /tmp/local-brewfile.log; then
+  echo "::error::The run from admin's clone didn't warn that it was left alone"
+  exit 1
+fi
+if ! brew_has figlet; then
+  echo "::error::The run from admin's clone didn't install the formula its own Brewfile added"
+  exit 1
+fi
 echo "::endgroup::"
 
 echo "::group::A clone with commits that aren't on the remote is left alone"
