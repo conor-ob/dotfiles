@@ -15,6 +15,13 @@ useradd --create-home --shell /bin/bash admin
 echo 'admin ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/admin
 useradd --create-home --shell /bin/bash claude
 
+# CI restores Homebrew's downloads here between runs, so the role installs from them rather than the network.
+# Made even when there's nothing to restore, so CI has something to save afterwards.
+mkdir -p /var/cache/homebrew
+chown -R admin: /var/cache/homebrew
+sudo -u admin mkdir -p /home/admin/.cache
+sudo -u admin ln -s /var/cache/homebrew /home/admin/.cache/Homebrew
+
 # What the Mac has today: admin gets the old stubs, claude gets a config of its own to keep as a backup.
 printf '[include]\n\tpath = ~/github/conor-ob/dotfiles/git/.gitconfig\n' >/home/admin/.gitconfig
 printf 'source $HOME/github/conor-ob/dotfiles/zsh/.zshrc\n' >/home/admin/.zshrc

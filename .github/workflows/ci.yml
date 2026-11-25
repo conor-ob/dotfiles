@@ -20,5 +20,11 @@ jobs:
     container: ubuntu:26.04
     steps:
       - uses: actions/checkout@v5
+      # Homebrew's downloads, so each run doesn't fetch every bottle again. linux.sh links admin's cache here.
+      - uses: actions/cache@v4
+        with:
+          path: /var/cache/homebrew
+          key: homebrew-${{ hashFiles('files/homebrew/Brewfile') }}
+          restore-keys: homebrew-
       - name: Run the role for an admin user and the claude user, then check them
         run: bash tests/linux.sh
