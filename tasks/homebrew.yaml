@@ -46,7 +46,7 @@
 
 # A dry run on a fresh Linux machine has no Homebrew yet to ask.
 - name: Install each Brewfile for this machine
-  ansible.builtin.include_tasks: brewfile.yml
+  ansible.builtin.include_tasks: brewfile.yaml
   loop: "{{ dotfiles_brewfiles }}"
   loop_control:
     loop_var: dotfiles_brewfile

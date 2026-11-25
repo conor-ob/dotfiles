@@ -48,18 +48,18 @@ play() {
 }
 
 echo "::group::Dry run for admin"
-play dotfiles.yml admin --check --diff
+play dotfiles.yaml admin --check --diff
 echo "::endgroup::"
 
 for user in "${users[@]}"; do
   echo "::group::First run for $user"
-  play dotfiles.yml "$user"
+  play dotfiles.yaml "$user"
   echo "::endgroup::"
 done
 
 for user in "${users[@]}"; do
   echo "::group::Second run for $user"
-  play dotfiles.yml "$user" | tee /tmp/second-run.log
+  play dotfiles.yaml "$user" | tee /tmp/second-run.log
   echo "::endgroup::"
   if grep -Eq 'changed=[1-9]' /tmp/second-run.log; then
     echo "::error::The second run for $user changed something"
@@ -75,7 +75,7 @@ done
 
 for user in "${users[@]}"; do
   echo "::group::Checks for $user"
-  play tests/checks.yml "$user"
+  play tests/checks.yaml "$user"
   echo "::endgroup::"
 done
 
@@ -104,26 +104,26 @@ clone_head() { sudo -u "$1" git -C "/home/$1/$clone" rev-parse HEAD; }
 echo "::group::A clean clone on the branch is fast-forwarded"
 advance_remote "move on"
 before=$(clone_head admin)
-play dotfiles.yml admin --check --diff | tee /tmp/dry-run.log
+play dotfiles.yaml admin --check --diff | tee /tmp/dry-run.log
 if [ "$(clone_head admin)" != "$before" ] || ! grep -Eq 'changed=[1-9]' /tmp/dry-run.log; then
   echo "::error::A dry run didn't report the fast-forward, or made it"
   exit 1
 fi
-play dotfiles.yml admin
+play dotfiles.yaml admin
 if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ]; then
   echo "::error::admin's clean clone wasn't fast-forwarded"
   exit 1
 fi
-play dotfiles.yml admin | tee /tmp/after-fast-forward.log
+play dotfiles.yaml admin | tee /tmp/after-fast-forward.log
 if grep -Eq 'changed=[1-9]' /tmp/after-fast-forward.log; then
   echo "::error::The run after the fast-forward changed something"
   exit 1
 fi
 echo "::endgroup::"
 
-# On the Mac, dotfiles.yml runs the role from the clone itself, so the Brewfiles it installs are the clone's.
+# On the Mac, dotfiles.yaml runs the role from the clone itself, so the Brewfiles it installs are the clone's.
 play_from_clone() {
-  (cd "/home/admin/$clone" && sudo -u admin -H ansible-playbook dotfiles.yml \
+  (cd "/home/admin/$clone" && sudo -u admin -H ansible-playbook dotfiles.yaml \
     -e dotfiles_repo=/srv/dotfiles -e dotfiles_branch=ci)
 }
 brew_has() { sudo -u admin -H /home/linuxbrew/.linuxbrew/bin/brew list --formula "$1" >/dev/null 2>&1; }
@@ -154,7 +154,7 @@ expect_untouched() {
   local user=$1 reason=$2 before
   before=$(clone_head "$user")
   advance_remote "move on past $user"
-  play dotfiles.yml "$user" | tee /tmp/untouched.log
+  play dotfiles.yaml "$user" | tee /tmp/untouched.log
   if [ "$(clone_head "$user")" != "$before" ]; then
     echo "::error::$user's clone was moved although $reason"
     exit 1
