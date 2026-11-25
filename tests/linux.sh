@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Runs the role in a fresh Ubuntu container as the server would: an admin user with sudo runs it
-# for itself and for the claude user, twice, then the checks playbook runs for both.
+# for itself and for the claude user, then one scenario of checks, so CI can run them in parallel:
+#   runs          a second run for each user changes nothing, then the checks playbook for both
+#   fast-forward  the remote moves on and a clean clone follows it, Brewfiles and all
+#   left-alone    clones with local work are never touched
 set -euo pipefail
+
+scenario=${1:?usage: tests/linux.sh runs|fast-forward|left-alone}
+case $scenario in runs | fast-forward | left-alone) ;; *) echo "Unknown scenario: $scenario" >&2; exit 2 ;; esac
 
 src=$(cd "$(dirname "$0")/.." && pwd)
 users=(admin claude)
@@ -50,50 +56,6 @@ play() {
     -e dotfiles_repo=/srv/dotfiles -e dotfiles_branch=ci)
 }
 
-echo "::group::Dry run for admin"
-play dotfiles.yml admin --check --diff
-echo "::endgroup::"
-
-for user in "${users[@]}"; do
-  echo "::group::First run for $user"
-  play dotfiles.yml "$user"
-  echo "::endgroup::"
-done
-
-for user in "${users[@]}"; do
-  echo "::group::Second run for $user"
-  play dotfiles.yml "$user" | tee /tmp/second-run.log
-  echo "::endgroup::"
-  if grep -Eq 'changed=[1-9]' /tmp/second-run.log; then
-    echo "::error::The second run for $user changed something"
-    exit 1
-  fi
-  # Installing plugins must not rewrite the linked settings.json, or every new clone has local work.
-  if [ -n "$(sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" status --porcelain)" ]; then
-    echo "::error::The runs for $user left changes in its clone:"
-    sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" diff
-    exit 1
-  fi
-done
-
-for user in "${users[@]}"; do
-  echo "::group::Checks for $user"
-  play tests/checks.yml "$user"
-  echo "::endgroup::"
-done
-
-for file in .gitconfig .claude/settings.json; do
-  if ! compgen -G "/home/claude/$file.backup-*" >/dev/null; then
-    echo "::error::claude's own ~/$file wasn't kept as a backup"
-    exit 1
-  fi
-done
-if compgen -G '/home/admin/.*.backup-*' >/dev/null || compgen -G '/home/admin/.claude/*.backup-*' >/dev/null; then
-  echo "::error::admin's old stubs were backed up rather than replaced"
-  exit 1
-fi
-
-# The rest moves the remote on and runs the role again, to check it never overwrites local work.
 advance_remote() {
   date +%s%N >/srv/dotfiles/ci-marker
   git -C /srv/dotfiles add ci-marker
@@ -104,53 +66,12 @@ advance_remote() {
 clone=github/conor-ob/dotfiles  # under each user's home
 clone_head() { sudo -u "$1" git -C "/home/$1/$clone" rev-parse HEAD; }
 
-echo "::group::A clean clone on the branch is fast-forwarded"
-advance_remote "move on"
-before=$(clone_head admin)
-play dotfiles.yml admin --check --diff | tee /tmp/dry-run.log
-if [ "$(clone_head admin)" != "$before" ] || ! grep -Eq 'changed=[1-9]' /tmp/dry-run.log; then
-  echo "::error::A dry run didn't report the fast-forward, or made it"
-  exit 1
-fi
-play dotfiles.yml admin
-if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ]; then
-  echo "::error::admin's clean clone wasn't fast-forwarded"
-  exit 1
-fi
-play dotfiles.yml admin | tee /tmp/after-fast-forward.log
-if grep -Eq 'changed=[1-9]' /tmp/after-fast-forward.log; then
-  echo "::error::The run after the fast-forward changed something"
-  exit 1
-fi
-echo "::endgroup::"
-
 # On the Mac, dotfiles.yml runs the role from the clone itself, so the Brewfiles it installs are the clone's.
 play_from_clone() {
   (cd "/home/admin/$clone" && sudo -u admin -H ansible-playbook dotfiles.yml \
     -e dotfiles_repo=/srv/dotfiles -e dotfiles_branch=ci)
 }
 brew_has() { sudo -u admin -H /home/linuxbrew/.linuxbrew/bin/brew list --formula "$1" >/dev/null 2>&1; }
-
-echo "::group::A run from the clone installs a formula the fast-forward added"
-printf '# Program providing model for GNU coding standards and practices\nbrew "hello"\n' >>/srv/dotfiles/files/homebrew/Brewfile
-git -C /srv/dotfiles add files/homebrew/Brewfile
-git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m "ci: add hello to the Brewfile"
-chmod -R a+rX /srv/dotfiles
-if brew_has hello; then
-  echo "::error::hello was installed before the Brewfile asked for it"
-  exit 1
-fi
-play_from_clone
-if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ] || ! brew_has hello; then
-  echo "::error::The run from admin's clone didn't fast-forward it and install hello in the same run"
-  exit 1
-fi
-play_from_clone | tee /tmp/after-brewfile.log
-if grep -Eq 'changed=[1-9]' /tmp/after-brewfile.log; then
-  echo "::error::The run after installing hello changed something"
-  exit 1
-fi
-echo "::endgroup::"
 
 # Runs the role for a user whose clone has local work, and checks it was left alone with a warning.
 expect_untouched() {
@@ -172,37 +93,139 @@ expect_untouched() {
   fi
 }
 
-echo "::group::A clone with uncommitted changes is left alone"
-echo '# local edit' | sudo -u claude tee -a "/home/claude/$clone/files/git/.gitconfig" >/dev/null
-expect_untouched claude "it has uncommitted changes"
-if ! sudo -u claude grep -Fxq '# local edit' "/home/claude/$clone/files/git/.gitconfig"; then
-  echo "::error::claude's uncommitted change was lost"
-  exit 1
-fi
-echo "::endgroup::"
+scenario_runs() {
+  for user in "${users[@]}"; do
+    echo "::group::Second run for $user"
+    play dotfiles.yml "$user" | tee /tmp/second-run.log
+    echo "::endgroup::"
+    if grep -Eq 'changed=[1-9]' /tmp/second-run.log; then
+      echo "::error::The second run for $user changed something"
+      exit 1
+    fi
+    # Installing plugins must not rewrite the linked settings.json, or every new clone has local work.
+    if [ -n "$(sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" status --porcelain)" ]; then
+      echo "::error::The runs for $user left changes in its clone:"
+      sudo -u "$user" git -C "/home/$user/github/conor-ob/dotfiles" diff
+      exit 1
+    fi
+  done
 
-echo "::group::A clone on another branch is left alone"
-sudo -u admin git -C "/home/admin/$clone" switch -q -c feat/local-work
-expect_untouched admin "it's on feat/local-work, not ci"
-echo "::endgroup::"
+  for user in "${users[@]}"; do
+    echo "::group::Checks for $user"
+    play tests/checks.yml "$user"
+    echo "::endgroup::"
+  done
 
-# admin's clone is still on feat/local-work from the group above.
-echo "::group::A clone left alone still installs its own Brewfiles"
-printf '# Banner-like program prints strings as ASCII art\nbrew "figlet"\n' \
-  | sudo -u admin tee -a "/home/admin/$clone/files/homebrew/Brewfile" >/dev/null
-sudo -u admin git -C "/home/admin/$clone" commit -q -am "local work: add figlet"
-play_from_clone | tee /tmp/local-brewfile.log
-if ! grep -Fq "left /home/admin/$clone alone because it's on feat/local-work, not ci" /tmp/local-brewfile.log; then
-  echo "::error::The run from admin's clone didn't warn that it was left alone"
-  exit 1
-fi
-if ! brew_has figlet; then
-  echo "::error::The run from admin's clone didn't install the formula its own Brewfile added"
-  exit 1
-fi
-echo "::endgroup::"
+  for file in .gitconfig .claude/settings.json; do
+    if ! compgen -G "/home/claude/$file.backup-*" >/dev/null; then
+      echo "::error::claude's own ~/$file wasn't kept as a backup"
+      exit 1
+    fi
+  done
+  if compgen -G '/home/admin/.*.backup-*' >/dev/null || compgen -G '/home/admin/.claude/*.backup-*' >/dev/null; then
+    echo "::error::admin's old stubs were backed up rather than replaced"
+    exit 1
+  fi
+}
 
-echo "::group::A clone with commits that aren't on the remote is left alone"
-sudo -u claude git -C "/home/claude/$clone" commit -q -am "local work"
-expect_untouched claude "it has commits that aren't on origin/ci"
-echo "::endgroup::"
+# Moves the remote on and runs the role again, to check a clean clone always follows it.
+scenario_fast_forward() {
+  echo "::group::A clean clone on the branch is fast-forwarded"
+  advance_remote "move on"
+  before=$(clone_head admin)
+  play dotfiles.yml admin --check --diff | tee /tmp/dry-run.log
+  if [ "$(clone_head admin)" != "$before" ] || ! grep -Eq 'changed=[1-9]' /tmp/dry-run.log; then
+    echo "::error::A dry run didn't report the fast-forward, or made it"
+    exit 1
+  fi
+  play dotfiles.yml admin
+  if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ]; then
+    echo "::error::admin's clean clone wasn't fast-forwarded"
+    exit 1
+  fi
+  play dotfiles.yml admin | tee /tmp/after-fast-forward.log
+  if grep -Eq 'changed=[1-9]' /tmp/after-fast-forward.log; then
+    echo "::error::The run after the fast-forward changed something"
+    exit 1
+  fi
+  echo "::endgroup::"
+
+  echo "::group::A run from the clone installs a formula the fast-forward added"
+  printf '# Program providing model for GNU coding standards and practices\nbrew "hello"\n' >>/srv/dotfiles/files/homebrew/Brewfile
+  git -C /srv/dotfiles add files/homebrew/Brewfile
+  git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m "ci: add hello to the Brewfile"
+  chmod -R a+rX /srv/dotfiles
+  if brew_has hello; then
+    echo "::error::hello was installed before the Brewfile asked for it"
+    exit 1
+  fi
+  play_from_clone
+  if [ "$(clone_head admin)" != "$(git -C /srv/dotfiles rev-parse HEAD)" ] || ! brew_has hello; then
+    echo "::error::The run from admin's clone didn't fast-forward it and install hello in the same run"
+    exit 1
+  fi
+  play_from_clone | tee /tmp/after-brewfile.log
+  if grep -Eq 'changed=[1-9]' /tmp/after-brewfile.log; then
+    echo "::error::The run after installing hello changed something"
+    exit 1
+  fi
+  echo "::endgroup::"
+}
+
+# Moves the remote on and runs the role again, to check it never overwrites local work.
+scenario_left_alone() {
+  echo "::group::A clone with uncommitted changes is left alone"
+  echo '# local edit' | sudo -u claude tee -a "/home/claude/$clone/files/git/.gitconfig" >/dev/null
+  expect_untouched claude "it has uncommitted changes"
+  if ! sudo -u claude grep -Fxq '# local edit' "/home/claude/$clone/files/git/.gitconfig"; then
+    echo "::error::claude's uncommitted change was lost"
+    exit 1
+  fi
+  echo "::endgroup::"
+
+  echo "::group::A clone on another branch is left alone"
+  sudo -u admin git -C "/home/admin/$clone" switch -q -c feat/local-work
+  expect_untouched admin "it's on feat/local-work, not ci"
+  echo "::endgroup::"
+
+  # admin's clone is still on feat/local-work from the group above.
+  echo "::group::A clone left alone still installs its own Brewfiles"
+  printf '# Banner-like program prints strings as ASCII art\nbrew "figlet"\n' \
+    | sudo -u admin tee -a "/home/admin/$clone/files/homebrew/Brewfile" >/dev/null
+  sudo -u admin git -C "/home/admin/$clone" commit -q -am "local work: add figlet"
+  play_from_clone | tee /tmp/local-brewfile.log
+  if ! grep -Fq "left /home/admin/$clone alone because it's on feat/local-work, not ci" /tmp/local-brewfile.log; then
+    echo "::error::The run from admin's clone didn't warn that it was left alone"
+    exit 1
+  fi
+  if ! brew_has figlet; then
+    echo "::error::The run from admin's clone didn't install the formula its own Brewfile added"
+    exit 1
+  fi
+  echo "::endgroup::"
+
+  echo "::group::A clone with commits that aren't on the remote is left alone"
+  sudo -u claude git -C "/home/claude/$clone" commit -q -am "local work"
+  expect_untouched claude "it has commits that aren't on origin/ci"
+  echo "::endgroup::"
+}
+
+# The dry run only matters on a machine the role has never run on, so one scenario does it.
+if [ "$scenario" = runs ]; then
+  echo "::group::Dry run for admin"
+  play dotfiles.yml admin --check --diff
+  echo "::endgroup::"
+fi
+
+# Fast-forwarding only ever looks at admin's clone, so claude isn't set up for it.
+first_users=("${users[@]}")
+if [ "$scenario" = fast-forward ]; then
+  first_users=(admin)
+fi
+for user in "${first_users[@]}"; do
+  echo "::group::First run for $user"
+  play dotfiles.yml "$user"
+  echo "::endgroup::"
+done
+
+"scenario_${scenario//-/_}"
