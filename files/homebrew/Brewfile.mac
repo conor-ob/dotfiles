@@ -18,6 +18,8 @@ cask "google-chrome"
 cask "karabiner-elements"
 # Software for Logitech devices
 cask "logi-options+"
+# Orchestrates virtual Ubuntu instances
+cask "multipass"
 # Replacement for Docker Desktop
 cask "orbstack"
 # G-code generator for 3D printers (RepRap, Makerbot, Ultimaker etc.)
