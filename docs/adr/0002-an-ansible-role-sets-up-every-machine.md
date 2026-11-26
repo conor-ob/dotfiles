@@ -2,7 +2,7 @@
 
 Agreed 2026-11-11.
 
-This repo is an Ansible role that sets up one user on one machine: Homebrew and the Brewfiles, Oh My Zsh and its plugins, the config symlinks and the Claude Code plugins. The Mac runs it with `ansible-playbook dotfiles.yml` against localhost. The server's own playbook pulls the role from `git+https://github.com/conor-ob/dotfiles` at `main` and runs it once for each user. The same code sets up both machines, with the same dry run (`--check --diff`) and safe re-runs.
+This repo is an Ansible role that sets up one user on one machine: Homebrew and the Brewfiles, Oh My Zsh and its plugins, the config symlinks and the Claude Code plugins. The Mac runs it with `ansible-playbook dotfiles.yaml` against localhost. The server's own playbook pulls the role from `git+https://github.com/conor-ob/dotfiles` at `main` and runs it once for each user. The same code sets up both machines, with the same dry run (`--check --diff`) and safe re-runs.
 
 The role's `tasks/`, `defaults/` and `meta/` sit at the top of the repo, which is what pulling a role straight from git needs. The config itself moves under `files/` (`zsh/`, `git/`, `claude/`, `ghostty/`, `homebrew/`).
 
@@ -14,7 +14,7 @@ The role's `tasks/`, `defaults/` and `meta/` sit at the top of the repo, which i
 
 ## Consequences
 
-- Ansible is needed on the Mac before anything else. A fresh Mac is set up from three README steps: install Homebrew, `brew install ansible`, then clone this repo and run `ansible-playbook dotfiles.yml`. No bootstrap script.
+- Ansible is needed on the Mac before anything else. A fresh Mac is set up from three README steps: install Homebrew, `brew install ansible`, then clone this repo and run `ansible-playbook dotfiles.yaml`. No bootstrap script.
 - The server's playbook tracks `main` with no version tags. A merged change reaches the server on its next playbook run.
 - System-level tasks on Linux (apt packages, installing Homebrew) run with `become`. The playbook connects as the admin user, which has sudo. The `claude` user never runs the role itself.
 - macOS system preferences (Dock, Finder, key repeat) are out of scope for now. They can be added to the role later.

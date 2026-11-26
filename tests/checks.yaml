@@ -3,11 +3,11 @@
 - name: Check the user setup
   hosts: localhost
   vars_files:
-    - ../defaults/main.yml
-    - ../vars/main.yml
+    - ../defaults/main.yaml
+    - ../vars/main.yaml
   tasks:
     - name: Find the user's home and clone
-      ansible.builtin.import_tasks: ../tasks/user.yml
+      ansible.builtin.import_tasks: ../tasks/user.yaml
 
     - name: Check as the user
       become: "{{ dotfiles_user != ansible_facts['user_id'] }}"

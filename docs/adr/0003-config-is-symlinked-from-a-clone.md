@@ -8,7 +8,7 @@ This replaces the one-line stub files (`source ...`, `[include]`, `@...`) that p
 
 ## Keeping clones current
 
-A clone is only updated by running the role: `ansible-playbook dotfiles.yml` on the Mac, or the server's playbook from the Mac. Each run fast-forwards the clone and then installs anything new, so config files and packages always change together, and `--check --diff` shows both first. After merging a change here, run the server's playbook to apply it there.
+A clone is only updated by running the role: `ansible-playbook dotfiles.yaml` on the Mac, or the server's playbook from the Mac. Each run fast-forwards the clone and then installs anything new, so config files and packages always change together, and `--check --diff` shows both first. After merging a change here, run the server's playbook to apply it there.
 
 The role never overwrites local work. If a clone has uncommitted changes or isn't on `main`, the role leaves it alone and prints a warning. Otherwise it fast-forwards `main`. The rule is the same on the Mac, where a clone is often mid-edit on a branch.
 

@@ -27,7 +27,7 @@ For the user it's run for, on one machine:
    ```sh
    git clone https://github.com/conor-ob/dotfiles.git ~/github/conor-ob/dotfiles
    cd ~/github/conor-ob/dotfiles
-   ansible-playbook dotfiles.yml
+   ansible-playbook dotfiles.yaml
    ```
 
 Then [log in](#logging-in), and open a new Ghostty window.
@@ -37,12 +37,12 @@ Then [log in](#logging-in), and open a new Ghostty window.
 From the clone:
 
 ```sh
-ansible-playbook dotfiles.yml --check --diff  # dry run: show what would change, change nothing
-ansible-playbook dotfiles.yml                 # apply it
-ansible-playbook tests/checks.yml             # check the result
+ansible-playbook dotfiles.yaml --check --diff  # dry run: show what would change, change nothing
+ansible-playbook dotfiles.yaml                 # apply it
+ansible-playbook tests/checks.yaml             # check the result
 ```
 
-`dotfiles.yml` runs the role against localhost for the user running it. Run it to pick up the latest config from `main`, or after changing the role. Before merging a change that touches the Mac, do all three on the Mac: CI only runs Linux.
+`dotfiles.yaml` runs the role against localhost for the user running it. Run it to pick up the latest config from `main`, or after changing the role. Before merging a change that touches the Mac, do all three on the Mac: CI only runs Linux.
 
 Reload Ghostty with Cmd+Shift+, and zsh with `exec zsh`.
 
@@ -119,8 +119,8 @@ Something like:
 | `files/claude/settings.json` | Claude Code settings: permissions, model, and the plugins and marketplaces every skill comes from (ADR-0006) |
 | `files/claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002) |
-| `dotfiles.yml` | Runs the role against localhost on the Mac |
-| `tests/checks.yml` | Checks what a user would see after the role runs |
+| `dotfiles.yaml` | Runs the role against localhost on the Mac |
+| `tests/checks.yaml` | Checks what a user would see after the role runs |
 | `tests/split-brewfile.sh` | CI: sorts each fixture dump in `tests/split-brewfile/` and compares the Brewfiles with what's expected |
 | `tests/linux.sh` | CI: runs the role and the checks for an admin user and the `claude` user in a fresh Ubuntu 26.04 container |
 | `docs/adr` | The decisions behind the role |
@@ -186,6 +186,6 @@ Since `settings.json` is linked, enabling a plugin or changing a setting in Clau
 
 ### CI
 
-On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
+On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yaml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
 
 A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.

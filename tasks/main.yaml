@@ -1,10 +1,10 @@
 ---
 - name: Install what the role needs on Linux
-  ansible.builtin.import_tasks: linux.yml
+  ansible.builtin.import_tasks: linux.yaml
   when: ansible_facts['system'] == 'Linux'
 
 - name: Find the user's home and clone
-  ansible.builtin.import_tasks: user.yml
+  ansible.builtin.import_tasks: user.yaml
 
 # macOS already makes zsh every user's login shell.
 - name: Make zsh the login shell of {{ dotfiles_user }}
@@ -21,7 +21,7 @@
   become_user: "{{ dotfiles_user }}"
   block:
     - name: Clone the repo, or fast-forward a clone with no local work
-      ansible.builtin.include_tasks: clone.yml
+      ansible.builtin.include_tasks: clone.yaml
 
 # Homebrew has one owner, so its tasks run as that user even when setting up another (ADR-0005).
 - name: Install Homebrew packages as {{ dotfiles_homebrew_owner }}
@@ -29,14 +29,14 @@
   become_user: "{{ dotfiles_homebrew_owner }}"
   block:
     - name: Install Homebrew and the Brewfiles
-      ansible.builtin.import_tasks: homebrew.yml
+      ansible.builtin.import_tasks: homebrew.yaml
 
 - name: Set up the user's config
   become: "{{ dotfiles_user != ansible_facts['user_id'] }}"
   become_user: "{{ dotfiles_user }}"
   block:
     - name: Link each config file into the clone
-      ansible.builtin.include_tasks: link.yml
+      ansible.builtin.include_tasks: link.yaml
       loop: "{{ dotfiles_links }}"
       loop_control:
         loop_var: dotfiles_link
@@ -44,7 +44,7 @@
       when: ansible_facts['system'] == 'Darwin' or not dotfiles_link.mac_only | default(false)
 
     - name: Set up zsh with Oh My Zsh
-      ansible.builtin.include_tasks: zsh.yml
+      ansible.builtin.include_tasks: zsh.yaml
 
     - name: Install Claude Code's plugins
-      ansible.builtin.include_tasks: claude.yml
+      ansible.builtin.include_tasks: claude.yaml
