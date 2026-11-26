@@ -10,7 +10,7 @@ jobs:
     name: Brewfile split
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Sort each fixture dump into the two Brewfiles and compare them with what's expected
         run: bash tests/split-brewfile.sh
 
@@ -19,6 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     container: ubuntu:26.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Run the role for an admin user and the claude user, then check them
         run: bash tests/linux.sh
