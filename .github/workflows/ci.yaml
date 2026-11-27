@@ -1,24 +1,72 @@
-name: CI
+name: ⚡️ CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
 
+permissions:
+  contents: read
+
+# PR runs share a group per branch, so a new push cancels the stale run.
+# Each main commit gets its own group, so no main run is ever cancelled:
+# GitHub keeps one waiting run per group and cancels it when another queues,
+# and a cancelled run on main would leave that commit unchecked
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job must be listed in the gate job's needs:, or it can fail and the PR
+# still merges
 jobs:
-  split-brewfile:
-    name: Brewfile split
+  brewfile:
+    name: 🍺 Brewfile
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Sort each fixture dump into the two Brewfiles and compare them with what's expected
         run: bash tests/split-brewfile.sh
 
-  linux:
-    name: Role on Ubuntu 26.04
+  ubuntu:
+    name: 🐧 Ubuntu 26.04
     runs-on: ubuntu-latest
     container: ubuntu:26.04
+    # Raised from 15: the role installs packages for two users in a fresh
+    # container, and runs already take 7 to 11 minutes
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Run the role for an admin user and the claude user, then check them
         run: bash tests/linux.sh
+
+  # The Gate check: the only required status check in protect-main. It runs
+  # even when a job before it failed (a skipped required check counts as
+  # passed), and fails if any needed job failed or was cancelled. A skipped
+  # job counts as fine, so jobs limited to main or to some paths don't block
+  # PRs. always(), not !cancelled(), so a cancelled run leaves it red
+  gate:
+    name: 🚦 Gate
+    needs:
+      - brewfile
+      - ubuntu
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # always() here too: a step's default success() would skip it on a
+      # cancelled run, and the gate would pass with nothing checked
+      - name: Check results
+        if: ${{ always() }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result != "failure" and .result != "cancelled")' <<<"$NEEDS" >/dev/null
+        env:
+          NEEDS: ${{ toJSON(needs) }}
