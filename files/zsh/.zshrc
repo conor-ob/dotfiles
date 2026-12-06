@@ -25,6 +25,12 @@ if [[ -z $HOMEBREW_PREFIX ]]; then
   unset brew_bin
 fi
 
+# Oh My Zsh only trusts completions in folders owned by root or the current user. A user who can run
+# Homebrew but doesn't own it, such as claude on the server, would get a warning in every shell and no
+# Homebrew completions. It already runs the owner's Homebrew programs, so it trusts their completions too
+# (ADR-0005). The Homebrew owner keeps the check.
+[[ -n $HOMEBREW_PREFIX && ! -O $HOMEBREW_PREFIX ]] && ZSH_DISABLE_COMPFIX=true
+
 source $ZSH/oh-my-zsh.sh
 
 # nvm from Homebrew. Its completion script is bash-style and calls bashcompinit

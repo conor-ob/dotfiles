@@ -132,12 +132,13 @@
           changed_when: false
           failed_when: false
 
+        # Nothing else on stdout either: Oh My Zsh prints its warnings there.
         - name: Check the login shell starts cleanly with the theme and all five plugins
           ansible.builtin.assert:
             that:
               - dotfiles_zsh_startup.rc == 0
               - dotfiles_zsh_startup.stderr == ''
-              - "(dotfiles_zsh_startup.stdout_lines | last | default('')) == 'loaded: dracula git zsh-autosuggestions you-should-use zsh-syntax-highlighting zsh-completions'"
+              - "dotfiles_zsh_startup.stdout_lines == ['loaded: dracula git zsh-autosuggestions you-should-use zsh-syntax-highlighting zsh-completions']"
             fail_msg: "zsh for {{ dotfiles_user }} exited {{ dotfiles_zsh_startup.rc }}, printed '{{ dotfiles_zsh_startup.stdout }}' and '{{ dotfiles_zsh_startup.stderr }}' on stderr"
 
         # Homebrew on Linux only ever matches the Brewfile in git (ADR-0004).

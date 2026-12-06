@@ -13,3 +13,4 @@ Homebrew on Linux has one shared location, `/home/linuxbrew/.linuxbrew`, with on
 
 - The role installs and upgrades Homebrew packages as the admin user, even when it is setting up the `claude` user.
 - If a Claude session on the server needs a new tool, it goes through a PR to the shared `Brewfile` (ADR-0004).
+- Oh My Zsh refuses completions from folders the current user doesn't own, so `.zshrc` turns that check off (`ZSH_DISABLE_COMPFIX`) for a user who doesn't own Homebrew. `claude` already runs the admin user's Homebrew programs, so trusting their completions grants nothing new. Added 2026-12-06.
