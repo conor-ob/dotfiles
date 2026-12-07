@@ -1,4 +1,6 @@
 ---
+# The Brewfile is read where Ansible runs and piped to brew bundle, because the role's copy of this repo
+# is only on that machine (ADR-0008).
 # Homebrew counts an outdated package as not installed, so a run also upgrades it (ADR-0005).
 - name: Ask Homebrew whether {{ dotfiles_brewfile.path }} is installed
   ansible.builtin.command:
@@ -6,7 +8,8 @@
       - "{{ dotfiles_homebrew_prefix }}/bin/brew"
       - bundle
       - check
-      - --file={{ role_path }}/{{ dotfiles_brewfile.path }}
+      - --file=-
+    stdin: "{{ lookup('ansible.builtin.file', role_path + '/' + dotfiles_brewfile.path) }}"
   register: dotfiles_bundle_check
   changed_when: false
   failed_when: false
@@ -18,7 +21,8 @@
       - "{{ dotfiles_homebrew_prefix }}/bin/brew"
       - bundle
       - install
-      - --file={{ role_path }}/{{ dotfiles_brewfile.path }}
-    # Lets check mode report the install instead of skipping it.
-    removes: "{{ role_path }}/{{ dotfiles_brewfile.path }}"
+      - --file=-
+    stdin: "{{ lookup('ansible.builtin.file', role_path + '/' + dotfiles_brewfile.path) }}"
+    # Lets check mode report the install instead of skipping it. brew is always there by now.
+    removes: "{{ dotfiles_homebrew_prefix }}/bin/brew"
   when: dotfiles_bundle_check.rc != 0
