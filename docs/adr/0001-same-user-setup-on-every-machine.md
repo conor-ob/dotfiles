@@ -14,5 +14,5 @@ On the server, the admin user and the `claude` user get identical user setups, i
 ## Consequences
 
 - This repo is no longer macOS-only. Every file must work on Linux, or be listed as Mac-only.
-- Paths that differ between macOS and Linux, such as Homebrew's location, are worked out at runtime (`brew shellenv`, `$HOMEBREW_PREFIX`), never hardcoded.
+- Homebrew lives in its default location on each platform: `/opt/homebrew` on the Mac (Apple silicon) and `/home/linuxbrew/.linuxbrew` on Linux, the only Linux location with bottles. The role uses those paths directly. The shell prefers what Homebrew itself reports (`$HOMEBREW_PREFIX` from `brew shellenv`, or `brew` on `PATH`) and falls back to them. Intel Macs, where Homebrew lives in `/usr/local`, are out of scope. (Amended 2026-12-07: this said Homebrew's location was never hardcoded, but the role always used the default paths.)
 - Logins can't be shared through git. The Claude Code subscription login (`claude auth login`) and `gh auth login` are a one-time manual step for each user on each machine.
