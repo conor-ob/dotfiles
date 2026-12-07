@@ -1,4 +1,9 @@
 ---
+# Set before anything can skip, so link.yaml can always read it.
+- name: Start with no reason to leave the clone alone
+  ansible.builtin.set_fact:
+    dotfiles_clone_skip_reason: ""
+
 - name: Clone the repo if it's missing
   ansible.builtin.git:
     repo: "{{ dotfiles_repo }}"

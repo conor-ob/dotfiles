@@ -12,7 +12,7 @@
       and the clone was left alone because {{ dotfiles_clone_skip_reason }}
   when:
     - not dotfiles_source.stat.exists
-    - dotfiles_clone_skip_reason | default(false) is truthy
+    - dotfiles_clone_skip_reason is truthy
 
 # A clone that was just cloned or brought up to date has every file, so a missing one is a bug in the repo.
 - name: Check the clone has {{ dotfiles_link.src }}
@@ -21,10 +21,10 @@
     fail_msg: "{{ dotfiles_clone_path }} has no {{ dotfiles_link.src }}, although it's up to date with {{ dotfiles_branch }}"
   when:
     - not ansible_check_mode
-    - dotfiles_clone_skip_reason | default(false) is falsy
+    - dotfiles_clone_skip_reason is falsy
 
 - name: Put ~/{{ dotfiles_link.dest }} in place
-  when: dotfiles_source.stat.exists or dotfiles_clone_skip_reason | default(false) is falsy
+  when: dotfiles_source.stat.exists or dotfiles_clone_skip_reason is falsy
   block:
     - name: Look at what's at ~/{{ dotfiles_link.dest }}
       ansible.builtin.stat:
