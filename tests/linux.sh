@@ -47,6 +47,22 @@ play() {
     -e dotfiles_repo=/srv/dotfiles -e dotfiles_branch=ci)
 }
 
+# A user name is never run as shell, so one that doesn't exist fails clearly and runs nothing.
+echo "::group::A user that doesn't exist fails the run"
+if play dotfiles.yaml '$(touch${IFS}/tmp/injected)' --check | tee /tmp/no-user.log; then
+  echo "::error::The run for a user that doesn't exist passed"
+  exit 1
+fi
+if [ -e /tmp/injected ]; then
+  echo "::error::The user name was run as shell"
+  exit 1
+fi
+if ! grep -Fq 'There is no user $(touch${IFS}/tmp/injected)' /tmp/no-user.log; then
+  echo "::error::The run for a user that doesn't exist didn't say so"
+  exit 1
+fi
+echo "::endgroup::"
+
 echo "::group::Dry run for admin"
 play dotfiles.yaml admin --check --diff
 echo "::endgroup::"
@@ -202,4 +218,25 @@ echo "::endgroup::"
 echo "::group::A clone with commits that aren't on the remote is left alone"
 sudo -u claude git -C "/home/claude/$clone" commit -q -am "local work"
 expect_untouched claude "it has commits that aren't on origin/ci"
+echo "::endgroup::"
+
+# claude's clone still has the unpushed commit from the group above, so it's left alone and can't get
+# a file the remote adds. A newer role that links that file must skip the link rather than fail.
+echo "::group::A clone left alone that lacks a newly linked file skips that link with a warning"
+mkdir /srv/dotfiles/files/ci
+echo '# linked by ci' >/srv/dotfiles/files/ci/linked
+sed -i '/^dotfiles_links:$/a\  - dest: .ci-linked\n    src: files/ci/linked' /srv/dotfiles/vars/main.yaml
+git -C /srv/dotfiles add files/ci/linked vars/main.yaml
+git -C /srv/dotfiles -c user.name=ci -c user.email=ci@localhost commit -q -m "ci: link a new file"
+chmod -R a+rX /srv/dotfiles
+expect_untouched claude "it has commits that aren't on origin/ci"
+if ! grep -Fq "didn't link ~/.ci-linked because /home/claude/$clone has no files/ci/linked" /tmp/untouched.log; then
+  echo "::error::The run for claude didn't warn that it skipped ~/.ci-linked"
+  exit 1
+fi
+if [ -e /home/claude/.ci-linked ] || [ -L /home/claude/.ci-linked ]; then
+  echo "::error::claude got a ~/.ci-linked although its clone has no files/ci/linked"
+  exit 1
+fi
+play tests/checks.yaml claude
 echo "::endgroup::"

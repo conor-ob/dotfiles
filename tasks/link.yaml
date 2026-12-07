@@ -4,42 +4,57 @@
     path: "{{ dotfiles_clone_path }}/{{ dotfiles_link.src }}"
   register: dotfiles_source
 
-# An older clone, from before the file moved there, would leave a dangling link.
+# A clone left alone can be older than the file, and gets the link once it's brought up to date.
+- name: Warn that ~/{{ dotfiles_link.dest }} wasn't linked
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: didn't link ~/{{ dotfiles_link.dest }} because {{ dotfiles_clone_path }} has no {{ dotfiles_link.src }},
+      and the clone was left alone because {{ dotfiles_clone_skip_reason }}
+  when:
+    - not dotfiles_source.stat.exists
+    - dotfiles_clone_skip_reason | default(false) is truthy
+
+# A clone that was just cloned or brought up to date has every file, so a missing one is a bug in the repo.
 - name: Check the clone has {{ dotfiles_link.src }}
   ansible.builtin.assert:
     that: dotfiles_source.stat.exists
-    fail_msg: "{{ dotfiles_clone_path }} has no {{ dotfiles_link.src }}; bring the clone up to date with main and run the role again"
-  when: not ansible_check_mode
-
-- name: Look at what's at ~/{{ dotfiles_link.dest }}
-  ansible.builtin.stat:
-    path: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
-  register: dotfiles_existing
-
-# Anything else already there is kept, unless it's the old stub that pointed at this repo.
-- name: Back up the existing ~/{{ dotfiles_link.dest }}
-  ansible.builtin.command:
-    argv:
-      - mv
-      - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
-      - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}.backup-{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
-    # Lets check mode report the move instead of skipping it.
-    removes: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+    fail_msg: "{{ dotfiles_clone_path }} has no {{ dotfiles_link.src }}, although it's up to date with {{ dotfiles_branch }}"
   when:
-    - dotfiles_existing.stat.exists
-    - dotfiles_existing.stat.lnk_target | default('') != dotfiles_clone_path + '/' + dotfiles_link.src
-    - dotfiles_existing.stat.checksum | default('') != dotfiles_link.stub | default('') | hash('sha1')
+    - not ansible_check_mode
+    - dotfiles_clone_skip_reason | default(false) is falsy
 
-- name: Create the folder for ~/{{ dotfiles_link.dest }}
-  ansible.builtin.file:
-    path: "{{ (dotfiles_home + '/' + dotfiles_link.dest) | dirname }}"
-    state: directory
-    mode: "0755"
-  when: "'/' in dotfiles_link.dest"
+- name: Put ~/{{ dotfiles_link.dest }} in place
+  when: dotfiles_source.stat.exists or dotfiles_clone_skip_reason | default(false) is falsy
+  block:
+    - name: Look at what's at ~/{{ dotfiles_link.dest }}
+      ansible.builtin.stat:
+        path: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+      register: dotfiles_existing
 
-- name: Link ~/{{ dotfiles_link.dest }} into the clone
-  ansible.builtin.file:
-    src: "{{ dotfiles_clone_path }}/{{ dotfiles_link.src }}"
-    dest: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
-    state: link
-    force: true
+    # Anything else already there is kept, unless it's the old stub that pointed at this repo.
+    - name: Back up the existing ~/{{ dotfiles_link.dest }}
+      ansible.builtin.command:
+        argv:
+          - mv
+          - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+          - "{{ dotfiles_home }}/{{ dotfiles_link.dest }}.backup-{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
+        # Lets check mode report the move instead of skipping it.
+        removes: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+      when:
+        - dotfiles_existing.stat.exists
+        - dotfiles_existing.stat.lnk_target | default('') != dotfiles_clone_path + '/' + dotfiles_link.src
+        - dotfiles_existing.stat.checksum | default('') != dotfiles_link.stub | default('') | hash('sha1')
+
+    - name: Create the folder for ~/{{ dotfiles_link.dest }}
+      ansible.builtin.file:
+        path: "{{ (dotfiles_home + '/' + dotfiles_link.dest) | dirname }}"
+        state: directory
+        mode: "0755"
+      when: "'/' in dotfiles_link.dest"
+
+    - name: Link ~/{{ dotfiles_link.dest }} into the clone
+      ansible.builtin.file:
+        src: "{{ dotfiles_clone_path }}/{{ dotfiles_link.src }}"
+        dest: "{{ dotfiles_home }}/{{ dotfiles_link.dest }}"
+        state: link
+        force: true

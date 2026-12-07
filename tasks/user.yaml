@@ -1,12 +1,20 @@
 ---
+# Only reads the user: check mode reports a missing one as a change rather than creating it.
+# Not getent, which macOS doesn't have.
 - name: Find the home of {{ dotfiles_user }}
-  ansible.builtin.shell: echo ~{{ dotfiles_user }}
-  register: dotfiles_home_lookup
+  ansible.builtin.user:
+    name: "{{ dotfiles_user }}"
+  check_mode: true
+  register: dotfiles_user_lookup
   changed_when: false
-  failed_when: dotfiles_home_lookup.stdout.startswith('~')
-  check_mode: false
+
+- name: Check {{ dotfiles_user }} exists
+  ansible.builtin.assert:
+    that: dotfiles_user_lookup.home is defined
+    fail_msg: "There is no user {{ dotfiles_user }}"
+    quiet: true
 
 - name: Work out where the clone lives
   ansible.builtin.set_fact:
-    dotfiles_home: "{{ dotfiles_home_lookup.stdout }}"
-    dotfiles_clone_path: "{{ dotfiles_clone_dir | regex_replace('^~(?=/|$)', dotfiles_home_lookup.stdout) }}"
+    dotfiles_home: "{{ dotfiles_user_lookup.home }}"
+    dotfiles_clone_path: "{{ dotfiles_clone_dir | regex_replace('^~(?=/|$)', dotfiles_user_lookup.home) }}"
