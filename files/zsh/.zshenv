@@ -6,6 +6,11 @@
 # own ~/.zprofile, which runs after this file in a login shell.
 typeset -U path PATH fpath FPATH
 
+# Ubuntu's /etc/zsh/zshrc runs a plain compinit unless this is set. Oh My Zsh runs its own, which knows
+# a user who doesn't own Homebrew trusts its completions (ADR-0005). Ubuntu's would find Homebrew's
+# completions on fpath from below, call them insecure for the claude user, and abort with an error.
+skip_global_compinit=1
+
 # Homebrew's prefix differs between macOS and Linux, so it comes from Homebrew itself: from brew on PATH
 # or in Homebrew's default locations, where a user who doesn't own Homebrew finds it too. Skipped when a
 # parent shell already set it up. Without Homebrew it stays empty, and .zshrc skips what needs it.

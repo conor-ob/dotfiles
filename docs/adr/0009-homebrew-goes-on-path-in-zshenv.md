@@ -17,5 +17,6 @@ zsh reads `~/.zshenv` in every shell, `~/.zprofile` only in login shells, and `~
 
 - On the Mac, the existing `~/.zprofile` is left alone. Its `brew shellenv` runs after `.zshenv` in a login shell and moves Homebrew back in front of the system folders that macOS's `/etc/zprofile` puts first. `typeset -U` drops the second copy.
 - Anything already in `~/.zshenv` is moved to a backup the first time the role links it. Vite+'s installer adds a line there, so the shared `.zshenv` loads Vite+ too. An installer that appends to `~/.zshenv` again writes through the link into the clone, which then shows up in `git status`, and the role leaves that clone alone until it's committed or discarded.
+- Homebrew's completions are on `fpath` before Ubuntu's `/etc/zsh/zshrc` runs its own `compinit`, which calls them insecure for `claude`, so `.zshenv` sets `skip_global_compinit=1`. Oh My Zsh runs `compinit` anyway.
 - Every zsh, scripts included, runs `brew shellenv` once, about 10ms. A shell started from another one skips it, since `$HOMEBREW_PREFIX` is inherited.
 - systemd services don't start a shell, so they still don't get Homebrew on PATH. Their units set their own environment.
