@@ -15,7 +15,7 @@ For the user it's run for, on one machine:
 
 ## Setting up a fresh Mac
 
-1. Install Homebrew with [its installer](https://brew.sh), and follow what it prints to add `brew shellenv` to `~/.zprofile`.
+1. Install Homebrew with [its installer](https://brew.sh), and follow what it prints to add `brew shellenv` to `~/.zprofile`. Once the role has run, `~/.zshenv` puts Homebrew on `PATH` too (ADR-0009), but leave the line in place: it keeps Homebrew ahead of the system folders in login shells.
 2. Install Ansible:
 
    ```sh
@@ -109,6 +109,7 @@ Something like:
 
 | Path | Role |
 |---|---|
+| `files/zsh/.zshenv` | Read by every zsh: Homebrew on `PATH` via `brew shellenv`, `PATH` and `fpath` kept free of duplicates, and Vite+ (ADR-0009) |
 | `files/zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `nvm`, and, on the Mac, a `brew` wrapper that keeps the Brewfiles in sync |
 | `files/ghostty/config` | Ghostty (Mac-only): bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `files/git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs and `rerere` |
@@ -133,6 +134,7 @@ Something like:
 The role clones this repo into the user's home if it isn't there, or brings an existing clone up to date, then symlinks each config file into that clone (ADR-0003), so edits in the clone take effect straight away and show up in `git status`:
 
 - `~/.zshrc` → `files/zsh/.zshrc`
+- `~/.zshenv` → `files/zsh/.zshenv`
 - `~/.gitconfig` → `files/git/.gitconfig`
 - `~/.config/git/ignore` → `files/git/.gitignore_global` (git's default global ignore file, so it works wherever the clone lives)
 - `~/.claude/settings.json` → `files/claude/settings.json`
@@ -153,7 +155,7 @@ The role clones Oh My Zsh to `~/.oh-my-zsh`, and the theme and plugins `.zshrc` 
 
 Oh My Zsh updates itself; the theme and plugins stay at whatever they were cloned at. On Linux, the role also installs zsh with apt and makes it the user's login shell.
 
-`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH` or in Homebrew's default locations), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
+`.zshenv` puts Homebrew on `PATH` in every shell, interactive or not, so `sudo -iu <user> <cmd>` and `ssh <machine> '<cmd>'` find its tools too (ADR-0009). It gets Homebrew's location from Homebrew itself, by running `brew shellenv` from `brew` on `PATH` or in Homebrew's default locations, so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike, and for a user who doesn't own Homebrew. It also keeps only the first copy of anything on `PATH` or `fpath` twice, such as from the Mac's own `brew shellenv` line in `~/.zprofile`, which the role leaves alone. `.zshrc` uses the `$HOMEBREW_PREFIX` it sets. [nvm](https://github.com/nvm-sh/nvm) loads from Homebrew and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
 
 ### Homebrew
 
@@ -186,6 +188,6 @@ Since `settings.json` is linked, enabling a plugin or changing a setting in Clau
 
 ### CI
 
-On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yaml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
+On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yaml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, nothing on `PATH` twice in an interactive login shell, and `gh`, `node` and `pnpm` also running from `zsh -c` and `zsh --login -c` started from a bare environment, as `ssh <machine> '<cmd>'` and `sudo -iu` start them, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `tests/linux.sh` also runs `sudo -iu <user> gh --version` for both users, the command that failed on the first server install. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
 
 A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.

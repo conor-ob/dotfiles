@@ -14,16 +14,8 @@ plugins=(
 # Oh My Zsh runs compinit itself, so it must not be called here as well.
 fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 
-# Homebrew's prefix differs between macOS and Linux, so it comes from Homebrew itself: from brew shellenv
-# in ~/.zprofile, or from brew on PATH or in Homebrew's default locations, where a user who doesn't own
-# Homebrew finds it. Without Homebrew it stays empty and nvm is skipped.
-# Run before Oh My Zsh, so Homebrew's completions are on fpath when it runs compinit.
-if [[ -z $HOMEBREW_PREFIX ]]; then
-  for brew_bin in $commands[brew] /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
-    [[ -x $brew_bin ]] && eval "$($brew_bin shellenv zsh)" && break
-  done
-  unset brew_bin
-fi
+# Homebrew is already on PATH, with $HOMEBREW_PREFIX set and its completions on fpath for Oh My Zsh's
+# compinit, from .zshenv (ADR-0009). Without Homebrew it's empty and nvm is skipped.
 
 # Oh My Zsh only trusts completions in folders owned by root or the current user. A user who can run
 # Homebrew but doesn't own it, such as claude on the server, would get a warning in every shell and no

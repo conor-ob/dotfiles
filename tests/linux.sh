@@ -79,6 +79,14 @@ for user in "${users[@]}"; do
   echo "::endgroup::"
 done
 
+# Exactly what failed on the first server install: a login shell that isn't interactive (ADR-0009).
+for user in "${users[@]}"; do
+  if ! sudo -iu "$user" gh --version; then
+    echo "::error::sudo -iu $user gh --version didn't find Homebrew's gh"
+    exit 1
+  fi
+done
+
 for file in .gitconfig .claude/settings.json; do
   if ! compgen -G "/home/claude/$file.backup-*" >/dev/null; then
     echo "::error::claude's own ~/$file wasn't kept as a backup"

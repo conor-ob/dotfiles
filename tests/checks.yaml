@@ -91,6 +91,18 @@
               - dotfiles_zshrc.stat.lnk_target == dotfiles_clone_path + '/files/zsh/.zshrc'
             fail_msg: "~/.zshrc of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/zsh/.zshrc"
 
+        - name: Look at ~/.zshenv
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.zshenv"
+          register: dotfiles_zshenv
+
+        - name: Check ~/.zshenv is a symlink into the clone
+          ansible.builtin.assert:
+            that:
+              - dotfiles_zshenv.stat.islnk | default(false)
+              - dotfiles_zshenv.stat.lnk_target == dotfiles_clone_path + '/files/zsh/.zshenv'
+            fail_msg: "~/.zshenv of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/zsh/.zshenv"
+
         - name: Look at ~/.claude/settings.json and ~/.claude/CLAUDE.md
           ansible.builtin.stat:
             path: "{{ dotfiles_home }}/.claude/{{ item }}"
@@ -173,6 +185,53 @@
           ansible.builtin.assert:
             that: dotfiles_tools.rc == 0
             fail_msg: "nvm, gh or pnpm didn't run for {{ dotfiles_user }}: {{ dotfiles_tools.stdout }}{{ dotfiles_tools.stderr }}"
+
+        # A shell that isn't interactive never reads .zshrc, so Homebrew comes from .zshenv (ADR-0009).
+        # Each starts from a bare environment, as `ssh <machine> <cmd>` (neither login nor interactive)
+        # and `sudo -iu <user> <cmd>` (login, not interactive) do.
+        - name: Run Homebrew's gh, node and pnpm from shells that aren't interactive
+          ansible.builtin.command:
+            argv:
+              - env
+              - -i
+              - HOME={{ dotfiles_home }}
+              - PATH=/usr/bin:/bin
+              - zsh
+              - "{{ item }}"
+              - -c
+              - gh --version && node --version && pnpm --version
+            chdir: "{{ dotfiles_home }}"
+          loop: [--no-login, --login]
+          register: dotfiles_noninteractive_tools
+          changed_when: false
+          failed_when: false
+
+        - name: Check gh, node and pnpm run from shells that aren't interactive
+          ansible.builtin.assert:
+            that: item.rc == 0
+            fail_msg: "gh, node or pnpm didn't run for {{ dotfiles_user }} in zsh {{ item.item }} -c: {{ item.stdout }}{{ item.stderr }}"
+          loop: "{{ dotfiles_noninteractive_tools.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Read PATH in an interactive login shell
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, printenv PATH]
+            chdir: "{{ dotfiles_home }}"
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_login_path
+          changed_when: false
+          failed_when: false
+
+        - name: Check nothing is on PATH twice in an interactive login shell
+          vars:
+            dotfiles_path_dirs: "{{ (dotfiles_login_path.stdout_lines | last | default('')).split(':') }}"
+          ansible.builtin.assert:
+            that:
+              - dotfiles_login_path.rc == 0
+              - dotfiles_path_dirs | length == dotfiles_path_dirs | unique | length
+            fail_msg: "PATH for {{ dotfiles_user }} has duplicates: {{ dotfiles_login_path.stdout }}{{ dotfiles_login_path.stderr }}"
 
         # On Linux it's the claude-code package from Anthropic's apt repository (ADR-0007).
         - name: Run claude from a login shell and find the package and repository it came from
