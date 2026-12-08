@@ -33,10 +33,12 @@ fi
 
 source $ZSH/oh-my-zsh.sh
 
-# mise from Homebrew. It puts the Node a repo pins in .nvmrc on PATH as you cd into it, using
-# ~/.config/mise/config.toml (ADR-0009). Outside such a repo, Homebrew's node stays on PATH.
+# mise from Homebrew, as shims: each run of node picks the version pinned in .nvmrc wherever it runs,
+# using ~/.config/mise/config.toml, and falls back to Homebrew's node where nothing is pinned (ADR-0009).
+# Not full activation: Claude Code keeps the PATH from one shell for the whole session, so the version
+# of whichever repo it started in would follow it into every other repo.
 if [[ -n $HOMEBREW_PREFIX && -x $HOMEBREW_PREFIX/bin/mise ]]; then
-  eval "$($HOMEBREW_PREFIX/bin/mise activate zsh)"
+  eval "$($HOMEBREW_PREFIX/bin/mise activate zsh --shims)"
 fi
 
 # On the Mac, re-dump the Brewfiles whenever brew changes what's installed, so the change shows up
