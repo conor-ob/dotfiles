@@ -204,6 +204,8 @@
           ansible.builtin.command:
             argv: [zsh, --login, --interactive, -c, 'print -r -- $PATH; print -r -- $HOMEBREW_PREFIX']
             chdir: "{{ dotfiles_pinned_repo.path }}"
+            # Otherwise Ansible fills in $PATH itself, with its own PATH, before zsh sees it.
+            expand_argument_vars: false
           environment:
             TERM: xterm-256color
           register: dotfiles_session_path
