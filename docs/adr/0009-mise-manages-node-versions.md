@@ -16,6 +16,6 @@ The config sets no global Node. Outside a repo that pins one, Homebrew's `node` 
 
 ## Consequences
 
-- Each user's Node versions live in mise's data folder under their home, not `~/.nvm`. Versions installed with nvm aren't carried over: `mise install` in a repo installs the version it pins. A shim only exists once some Node is installed with mise, so until then `node` is Homebrew's everywhere. After that, running `node` in a repo whose version is missing installs it.
+- Each user's Node versions live in mise's data folder under their home, not `~/.nvm`. Versions installed with nvm aren't carried over: `mise install` in a repo installs the version it pins. mise only makes a shim once it has installed some Node, so the role installs Node's LTS with mise for each user if the `node` shim is missing. After that, running `node` in a repo whose version is missing installs it.
 - Global npm packages belong to each mise-installed Node, as they did with nvm, so they need installing again once.
 - A repo can pin other tools, such as Python or `check-jsonschema`, in its own `mise.toml`, instead of installing them for the whole machine with `brew install`.

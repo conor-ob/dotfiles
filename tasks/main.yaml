@@ -43,6 +43,13 @@
         label: "{{ dotfiles_link.dest }}"
       when: ansible_facts['system'] == 'Darwin' or not dotfiles_link.mac_only | default(false)
 
+    # mise only makes a node shim once it has installed some Node. Without one, node is Homebrew's in
+    # every repo, whatever .nvmrc pins (ADR-0009). Which version doesn't matter: repos choose their own.
+    - name: Install a Node with mise, so the node shim exists
+      ansible.builtin.command:
+        argv: ["{{ dotfiles_homebrew_prefix }}/bin/mise", install, --quiet, node@lts]
+        creates: "{{ dotfiles_home }}/.local/share/mise/shims/node"
+
     - name: Set up zsh with Oh My Zsh
       ansible.builtin.include_tasks: zsh.yaml
 
