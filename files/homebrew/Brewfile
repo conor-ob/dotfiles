@@ -4,8 +4,6 @@ brew "action-validator"
 brew "actionlint"
 # Toolchain of the web
 brew "biome"
-# JSON Schema CLI
-brew "check-jsonschema"
 # Get a file from an HTTP, HTTPS or FTP server
 brew "curl"
 # GitHub command-line tool
@@ -20,7 +18,5 @@ brew "nvm"
 brew "pnpm"
 # Develop and deploy code with zero configuration
 brew "railway"
-# Extremely fast Python package installer and resolver, written in Rust
-brew "uv"
 # Unified toolchain and entry point for web development
 brew "vite-plus"
