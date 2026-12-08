@@ -12,6 +12,9 @@ dotfiles_links:
   - dest: .zshrc
     src: files/zsh/.zshrc
     stub: "source $HOME/github/conor-ob/dotfiles/zsh/.zshrc\n"
+  # mise's global config: the Node version each repo pins in .nvmrc (ADR-0009).
+  - dest: .config/mise/config.toml
+    src: files/mise/config.toml
   # Claude Code writes settings.json through the link rather than replacing it, checked in claude-code 2.1.311.
   - dest: .claude/settings.json
     src: files/claude/settings.json

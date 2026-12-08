@@ -91,6 +91,18 @@
               - dotfiles_zshrc.stat.lnk_target == dotfiles_clone_path + '/files/zsh/.zshrc'
             fail_msg: "~/.zshrc of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/zsh/.zshrc"
 
+        - name: Look at ~/.config/mise/config.toml
+          ansible.builtin.stat:
+            path: "{{ dotfiles_home }}/.config/mise/config.toml"
+          register: dotfiles_mise_config
+
+        - name: Check ~/.config/mise/config.toml is a symlink into the clone
+          ansible.builtin.assert:
+            that:
+              - dotfiles_mise_config.stat.islnk | default(false)
+              - dotfiles_mise_config.stat.lnk_target == dotfiles_clone_path + '/files/mise/config.toml'
+            fail_msg: "~/.config/mise/config.toml of {{ dotfiles_user }} isn't a symlink to {{ dotfiles_clone_path }}/files/mise/config.toml"
+
         - name: Look at ~/.claude/settings.json and ~/.claude/CLAUDE.md
           ansible.builtin.stat:
             path: "{{ dotfiles_home }}/.claude/{{ item }}"
@@ -159,9 +171,9 @@
             fail_msg: "brew in zsh for {{ dotfiles_user }} on Linux is '{{ dotfiles_brew_kind.stdout }}' ({{ dotfiles_brew_kind.stderr }}), not Homebrew's own command"
           when: ansible_facts['system'] == 'Linux'
 
-        - name: Run nvm and Homebrew's gh and pnpm from a login shell
+        - name: Run Homebrew's mise, gh and pnpm from a login shell
           ansible.builtin.command:
-            argv: [zsh, --login, --interactive, -c, nvm --version && gh --version && pnpm --version]
+            argv: [zsh, --login, --interactive, -c, mise --version && gh --version && pnpm --version]
             chdir: "{{ dotfiles_home }}"
           environment:
             TERM: xterm-256color
@@ -169,10 +181,74 @@
           changed_when: false
           failed_when: false
 
-        - name: Check nvm, gh and pnpm all run
+        - name: Check mise, gh and pnpm all run
           ansible.builtin.assert:
             that: dotfiles_tools.rc == 0
-            fail_msg: "nvm, gh or pnpm didn't run for {{ dotfiles_user }}: {{ dotfiles_tools.stdout }}{{ dotfiles_tools.stderr }}"
+            fail_msg: "mise, gh or pnpm didn't run for {{ dotfiles_user }}: {{ dotfiles_tools.stdout }}{{ dotfiles_tools.stderr }}"
+
+        # Claude Code takes PATH from one shell when a session starts, usually in a repo, and keeps it
+        # as it moves between repos (ADR-0009). So the PATH from a shell started in a repo that pins
+        # Node 24 must still give 24 there, and Homebrew's node somewhere that pins nothing.
+        - name: Make a repo that pins Node 24 in .nvmrc
+          ansible.builtin.tempfile:
+            state: directory
+          register: dotfiles_pinned_repo
+
+        - name: Write its .nvmrc
+          ansible.builtin.copy:
+            content: "24\n"
+            dest: "{{ dotfiles_pinned_repo.path }}/.nvmrc"
+            mode: "0644"
+
+        - name: Take PATH from a login shell started in that repo, as Claude Code does
+          ansible.builtin.command:
+            argv: [zsh, --login, --interactive, -c, 'print -r -- $PATH; print -r -- $HOMEBREW_PREFIX']
+            chdir: "{{ dotfiles_pinned_repo.path }}"
+            # Otherwise Ansible fills in $PATH itself, with its own PATH, before zsh sees it.
+            expand_argument_vars: false
+          environment:
+            TERM: xterm-256color
+          register: dotfiles_session_path
+          changed_when: false
+
+        - name: Install the Node that repo pins
+          ansible.builtin.command:
+            argv: [env, "PATH={{ dotfiles_session_path.stdout_lines[0] }}", mise, install, --quiet]
+            chdir: "{{ dotfiles_pinned_repo.path }}"
+          changed_when: false
+
+        - name: Run node with that PATH in the repo, then in the home folder, which pins nothing
+          ansible.builtin.command:
+            argv: [env, "PATH={{ dotfiles_session_path.stdout_lines[0] }}", node, --version]
+            chdir: "{{ item }}"
+          loop:
+            - "{{ dotfiles_pinned_repo.path }}"
+            - "{{ dotfiles_home }}"
+          register: dotfiles_session_node
+          changed_when: false
+          failed_when: false
+
+        - name: Run Homebrew's own node
+          ansible.builtin.command:
+            argv: ["{{ dotfiles_session_path.stdout_lines[1] }}/bin/node", --version]
+          register: dotfiles_homebrew_node
+          changed_when: false
+
+        - name: Check node is 24 in the repo and Homebrew's elsewhere, with the same PATH
+          ansible.builtin.assert:
+            that:
+              - dotfiles_session_node.results[0].stdout is match('v24\.')
+              - dotfiles_session_node.results[1].stdout == dotfiles_homebrew_node.stdout
+            fail_msg: >-
+              With the PATH of a shell started in a repo pinning 24, node for {{ dotfiles_user }} is
+              '{{ dotfiles_session_node.results[0].stdout }}{{ dotfiles_session_node.results[0].stderr }}' there and
+              '{{ dotfiles_session_node.results[1].stdout }}{{ dotfiles_session_node.results[1].stderr }}' in the home folder,
+              not 24 and Homebrew's {{ dotfiles_homebrew_node.stdout }}
+
+        - name: Remove the pinned repo
+          ansible.builtin.file:
+            path: "{{ dotfiles_pinned_repo.path }}"
+            state: absent
 
         # On Linux it's the claude-code package from Anthropic's apt repository (ADR-0007).
         - name: Run claude from a login shell and find the package and repository it came from

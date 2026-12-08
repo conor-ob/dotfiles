@@ -16,7 +16,7 @@ fpath+=${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-completions/src
 
 # Homebrew's prefix differs between macOS and Linux, so it comes from Homebrew itself: from brew shellenv
 # in ~/.zprofile, or from brew on PATH or in Homebrew's default locations, where a user who doesn't own
-# Homebrew finds it. Without Homebrew it stays empty and nvm is skipped.
+# Homebrew finds it. Without Homebrew it stays empty and mise is skipped.
 # Run before Oh My Zsh, so Homebrew's completions are on fpath when it runs compinit.
 if [[ -z $HOMEBREW_PREFIX ]]; then
   for brew_bin in $commands[brew] /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
@@ -33,17 +33,17 @@ fi
 
 source $ZSH/oh-my-zsh.sh
 
-# nvm from Homebrew. Its completion script is bash-style and calls bashcompinit
-# under zsh, so it is loaded after Oh My Zsh has run compinit.
-if [[ -n $HOMEBREW_PREFIX && -s $HOMEBREW_PREFIX/opt/nvm/nvm.sh ]]; then
-  export NVM_DIR="$HOME/.nvm"
-  \. "$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
-  [ -s "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm" ] && \. "$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
+# mise from Homebrew, as shims: each run of node picks the version pinned in .nvmrc wherever it runs,
+# using ~/.config/mise/config.toml, and falls back to Homebrew's node where nothing is pinned (ADR-0009).
+# Not full activation: Claude Code keeps the PATH from one shell for the whole session, so the version
+# of whichever repo it started in would follow it into every other repo.
+if [[ -n $HOMEBREW_PREFIX && -x $HOMEBREW_PREFIX/bin/mise ]]; then
+  eval "$($HOMEBREW_PREFIX/bin/mise activate zsh --shims)"
 fi
 
 # On the Mac, re-dump the Brewfiles whenever brew changes what's installed, so the change shows up
 # in git. split-brewfile sorts the dump into the shared Brewfile and Brewfile.mac (ADR-0004).
-# npm globals are left out: they belong to whichever Node nvm has active. Elsewhere brew is left
+# npm globals are left out: they belong to whichever Node mise has active. Elsewhere brew is left
 # alone, so Homebrew only ever matches the Brewfile in git.
 # This file is at files/zsh/.zshrc in the clone, with ~/.zshrc linked to it.
 if [[ $OSTYPE == darwin* ]]; then
