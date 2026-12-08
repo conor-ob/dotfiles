@@ -10,10 +10,10 @@ brew "curl"
 brew "gh"
 # Distributed revision control system
 brew "git"
+# Polyglot runtime manager (asdf rust clone)
+brew "mise"
 # Open-source, cross-platform JavaScript runtime environment
 brew "node"
-# Manage multiple Node.js versions
-brew "nvm"
 # Fast, disk space efficient package manager
 brew "pnpm"
 # Develop and deploy code with zero configuration

@@ -109,13 +109,14 @@ Something like:
 
 | Path | Role |
 |---|---|
-| `files/zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `nvm`, and, on the Mac, a `brew` wrapper that keeps the Brewfiles in sync |
+| `files/zsh/.zshrc` | Oh My Zsh with the `dracula` theme and the `git`, `zsh-autosuggestions`, `you-should-use` and `zsh-syntax-highlighting` plugins, plus `zsh-completions` on `fpath`, Homebrew's `mise`, and, on the Mac, a `brew` wrapper that keeps the Brewfiles in sync |
 | `files/ghostty/config` | Ghostty (Mac-only): bundled `Dracula` theme over a `#0b2a35` background, Monaco 16 with `font-thicken` |
 | `files/git/.gitconfig` | Global git config: identity, `main` as the default branch, `push.autoSetupRemote`, rebase-on-pull with autostash, fetch pruning, `zdiff3` conflicts, `histogram` diffs and `rerere` |
 | `files/git/.gitignore_global` | Global ignores: editor backups, `.DS_Store`, `.claude/settings.local.json`, `.claude/worktrees/` |
 | `files/homebrew/Brewfile` | Shared Homebrew formulae and taps, for every machine (ADR-0004) |
 | `files/homebrew/Brewfile.mac` | Mac-only: casks, Mac App Store apps, VS Code extensions and formulae kept off Linux, such as `ansible` |
 | `files/homebrew/split-brewfile` | Sorts a `brew bundle dump` into the two Brewfiles, for the `brew` wrapper |
+| `files/mise/config.toml` | Global mise config: reads the Node version each repo pins in `.nvmrc` (ADR-0009) |
 | `files/claude/settings.json` | Claude Code settings: permissions, model, and the plugins and marketplaces every skill comes from (ADR-0006) |
 | `files/claude/CLAUDE.md` | Global Claude Code instructions (git conventions) |
 | `defaults/`, `vars/`, `tasks/`, `meta/` | The Ansible role that sets up one user (ADR-0002) |
@@ -153,7 +154,7 @@ The role clones Oh My Zsh to `~/.oh-my-zsh`, and the theme and plugins `.zshrc` 
 
 Oh My Zsh updates itself; the theme and plugins stay at whatever they were cloned at. On Linux, the role also installs zsh with apt and makes it the user's login shell.
 
-`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH` or in Homebrew's default locations), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [nvm](https://github.com/nvm-sh/nvm) loads from there and keeps its Node versions in `~/.nvm`. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, nvm or Vite+, the shell skips them silently.
+`.zshrc` gets Homebrew's location from Homebrew itself (`$HOMEBREW_PREFIX`, set by `brew shellenv` in `~/.zprofile`, or from `brew` on `PATH` or in Homebrew's default locations), so it works under `/opt/homebrew` and `/home/linuxbrew/.linuxbrew` alike. [mise](https://mise.jdx.dev) activates from there and puts the Node a repo pins in `.nvmrc` on `PATH`, with Homebrew's `node` everywhere else. [Vite+](https://viteplus.dev) loads from `~/.config/vite-plus/env` where it's installed. Without Homebrew, mise or Vite+, the shell skips them silently.
 
 ### Homebrew
 
@@ -171,7 +172,7 @@ On the Mac, after any `brew install`, `uninstall`, `remove`, `rm`, `reinstall`, 
 - every other formula and tap goes to the shared `Brewfile`, so new tools reach the server by default
 - anything no longer installed is dropped from whichever file had it
 
-Each entry keeps its place in the dump, so a dump with nothing new changes nothing. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version nvm has active. On Linux the wrapper is off: Homebrew there only ever matches the shared `Brewfile` in git.
+Each entry keeps its place in the dump, so a dump with nothing new changes nothing. VS Code extensions installed outside `brew` aren't picked up until the next dump. Global npm packages are left out, since they belong to whichever Node version mise has active. On Linux the wrapper is off: Homebrew there only ever matches the shared `Brewfile` in git.
 
 ### Claude Code
 
@@ -186,6 +187,6 @@ Since `settings.json` is linked, enabling a plugin or changing a setting in Clau
 
 ### CI
 
-On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yaml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, nvm, `gh` and `pnpm` running from it, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
+On every PR and push to `main`, `tests/linux.sh` runs the role for an admin user and the `claude` user in a fresh Ubuntu 26.04 container, fails if a second run changes anything or leaves either clone with changes, then runs `tests/checks.yaml` for both users: their config links, zsh as their login shell, a login shell that starts with nothing on stderr and has the theme and all five plugins loaded, with `brew` as Homebrew's own command, unwrapped, `mise`, `gh` and `pnpm` running from it, `~/.config/mise/config.toml` linked into the clone, `claude` running from the `claude-code` apt package, and every plugin enabled in the shared settings installed. No Claude login is needed. It also checks Homebrew is owned by the admin user, `brew bundle check` passes against the shared `Brewfile`, and `brew install` fails for the `claude` user without changing anything. `Brewfile.mac` is replaced with one that fails if anything reads it. It then moves the remote on and checks that a clean clone is fast-forwarded, and that a run from the clone, the way the Mac runs it, installs a formula the fast-forward added in that same run. Clones with uncommitted changes, on another branch, or with unpushed commits are left alone with a warning, and one left alone still installs its own Brewfiles.
 
 A second CI job runs `tests/split-brewfile.sh`, which sorts each fixture dump in `tests/split-brewfile/` and compares the two Brewfiles with what's expected, then sorts the same dump again and checks nothing changes.

@@ -8,10 +8,10 @@ The `brew` wrapper keeps re-dumping after `brew install`, `uninstall` and the li
 
 ## Node and pnpm
 
-`node`, `nvm` and `pnpm` come from the shared `Brewfile` on every machine.
+`node`, `mise` and `pnpm` come from the shared `Brewfile` on every machine. `mise` replaced `nvm` in ADR-0009.
 
 - **Corepack isn't used.** pnpm already switches to the version a repo pins in its `packageManager` field (`manage-package-manager-versions`, on by default since pnpm 10), which is what Corepack would add. Node is also dropping Corepack from its own releases.
-- `node` stays even alongside `nvm`, because other formulae (e.g. `vite-plus`) depend on it.
+- `node` stays even alongside `mise`, because other formulae (e.g. `vite-plus`) depend on it.
 
 ## Consequences
 

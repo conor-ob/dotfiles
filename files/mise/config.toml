@@ -1,0 +1,9 @@
+# Global mise config, linked from ~/.config/mise/config.toml (ADR-0009).
+
+[settings]
+# Each repo pins Node in .nvmrc. mise only reads it once Node is turned on here.
+idiomatic_version_file_enable_tools = ["node"]
+# Read .nvmrc and .node-version, but not package.json, as nvm did.
+idiomatic_version_file_disable_files = ["node:package.json"]
+
+# No [tools]: outside a repo that pins Node, Homebrew's node, which vite-plus needs anyway, stays on PATH.
