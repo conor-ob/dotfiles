@@ -10,6 +10,8 @@ cask "appcleaner"
 cask "claude"
 # Terminal-based AI coding assistant
 cask "claude-code"
+# Update maps and software, sync with Garmin Connect and register your device
+cask "garmin-express"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
 # Web browser
@@ -34,6 +36,8 @@ cask "spotify"
 cask "steam"
 # Minimal GUI for AI code agents
 cask "t3-code"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
 # Indoor cycling game
 cask "tpvirtual"
 # Open-source code editor
