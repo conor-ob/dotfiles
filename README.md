@@ -183,7 +183,7 @@ Claude Code comes from each machine's package manager, on the stable channel (AD
 
 Every skill comes from a plugin enabled in `files/claude/settings.json` under `enabledPlugins` (ADR-0006). For each user, the role adds every marketplace listed under `extraKnownMarketplaces` that Claude Code doesn't have yet, then runs `claude plugin install` for every enabled plugin that isn't installed, so re-running it changes nothing. The default `claude-plugins-official` marketplace is listed there too: Claude Code writes any marketplace it adds into `settings.json`, so listing them all keeps the clone clean.
 
-Since `settings.json` is linked, enabling a plugin or changing a setting in Claude Code on any machine changes the clone, ready to commit. Claude Code rewrites `"model": "opus"` as `"opus[1m]"` whenever it saves the file, so the shared file says `opus[1m]` to begin with. The `autoMode` block Claude Code generates is kept out of it, since it describes one machine.
+Since `settings.json` is linked, enabling a plugin or changing a setting in Claude Code on any machine changes the clone, ready to commit. Claude Code rewrites `"model": "opus"` as `"opus[1m]"` whenever it saves the file, so the shared file says `opus[1m]` to begin with. It also writes `inputNeededNotifEnabled` before `agentPushNotifEnabled`, wherever `/config` first put them, so the shared file keeps them in that order. A change Claude Code makes on save leaves the clone with local changes, so the shared file is kept exactly as Claude Code writes it. The `autoMode` block Claude Code generates is kept out of it, since it describes one machine.
 
 ### CI
 
