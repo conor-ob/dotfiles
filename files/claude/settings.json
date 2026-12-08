@@ -38,5 +38,6 @@
     }
   },
   "tui": "fullscreen",
+  "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true
 }
